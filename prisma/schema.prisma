@@ -1,0 +1,117 @@
+// Kavach X v2 database. Connection URLs live in prisma.config.ts (CLI) and lib/prisma.ts (app).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum RuleStatus {
+  active
+  paused
+  hidden
+}
+
+enum AlertType {
+  SOP
+  SYSTEM
+}
+
+enum AlertReview {
+  unreviewed
+  correct
+  false_alarm
+}
+
+enum HealthStatus {
+  healthy
+  warning
+  failed
+}
+
+model Camera {
+  id                   String    @id @default(cuid())
+  name                 String
+  site                 String
+  channel              Int
+  mediamtxPath         String    @unique
+  videodbStreamId      String?
+  videodbDescriptionId String?
+  aiInstructions       String
+  isOn                 Boolean   @default(false)
+  lastOnAt             DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  rules          Rule[]
+  alerts         Alert[]
+  healthChecks   HealthCheck[]
+  streamSessions StreamSession[]
+}
+
+model Rule {
+  id              String     @id @default(cuid())
+  cameraId        String
+  camera          Camera     @relation(fields: [cameraId], references: [id], onDelete: Cascade)
+  textAsTyped     String
+  strictText      String
+  videodbEventId  String?
+  videodbAlertId  String?    @unique
+  status          RuleStatus @default(active)
+  cooldownMinutes Int        @default(2)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  alerts Alert[]
+
+  @@index([cameraId])
+}
+
+model Alert {
+  id         String      @id @default(cuid())
+  type       AlertType
+  ruleId     String?
+  rule       Rule?       @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+  cameraId   String
+  camera     Camera      @relation(fields: [cameraId], references: [id], onDelete: Cascade)
+  startTime  DateTime
+  endTime    DateTime
+  confidence Float?
+  reason     String
+  clipUrl    String?
+  review     AlertReview @default(unreviewed)
+  receivedAt DateTime    @default(now())
+
+  @@index([receivedAt])
+  @@index([cameraId])
+}
+
+model HealthCheck {
+  id                String       @id @default(cuid())
+  cameraId          String
+  camera            Camera       @relation(fields: [cameraId], references: [id], onDelete: Cascade)
+  checkedAt         DateTime     @default(now())
+  videoLive         Boolean
+  bytesGrowing      Boolean
+  videodbOn         Boolean
+  lastDescriptionAt DateTime?
+  status            HealthStatus
+  note              String?
+
+  @@index([cameraId, checkedAt])
+}
+
+model StreamSession {
+  id               String    @id @default(cuid())
+  cameraId         String
+  camera           Camera    @relation(fields: [cameraId], references: [id], onDelete: Cascade)
+  onAt             DateTime  @default(now())
+  offAt            DateTime?
+  minutes          Float?
+  estimatedCostUsd Float?
+
+  @@index([cameraId, onAt])
+}
