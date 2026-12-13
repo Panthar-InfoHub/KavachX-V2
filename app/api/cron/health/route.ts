@@ -1,9 +1,13 @@
-// Health check trigger. Phase 4: only checks the secret. Phase 7 runs the checks.
-// cron-job.org calls it with header: Authorization: Bearer <CRON_SECRET>
+// Health check trigger. cron-job.org calls it every 30 min with header:
+//   Authorization: Bearer <CRON_SECRET>
 import { NextRequest, NextResponse } from "next/server";
 import { secretMatches } from "@/lib/secret";
+import { runHealthCheck } from "@/lib/health";
 
-function handle(request: NextRequest) {
+// Video check waits 10 s; VideoDB calls and a possible reconnect add more.
+export const maxDuration = 60;
+
+async function handle(request: NextRequest) {
   const auth = request.headers.get("authorization");
   const token = auth?.startsWith("Bearer ") ? auth.slice(7) : null;
 
@@ -11,7 +15,12 @@ function handle(request: NextRequest) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  return NextResponse.json({ ok: true, note: "health stub (Phase 7)" });
+  try {
+    const results = await runHealthCheck();
+    return NextResponse.json({ ok: true, checkedAt: new Date().toISOString(), results });
+  } catch (e) {
+    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 });
+  }
 }
 
 export const GET = handle;

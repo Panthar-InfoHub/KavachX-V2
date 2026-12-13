@@ -26,6 +26,13 @@ enum AlertReview {
   false_alarm
 }
 
+enum AiState {
+  off
+  starting
+  on
+  error
+}
+
 enum HealthStatus {
   healthy
   warning
@@ -43,6 +50,10 @@ model Camera {
   aiInstructions       String
   isOn                 Boolean   @default(false)
   lastOnAt             DateTime?
+  aiState              AiState   @default(off)
+  aiError              String?
+  startingSince        DateTime?
+  freshRetried         Boolean   @default(false)
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 
@@ -53,17 +64,19 @@ model Camera {
 }
 
 model Rule {
-  id              String     @id @default(cuid())
-  cameraId        String
-  camera          Camera     @relation(fields: [cameraId], references: [id], onDelete: Cascade)
-  textAsTyped     String
-  strictText      String
-  videodbEventId  String?
-  videodbAlertId  String?    @unique
-  status          RuleStatus @default(active)
-  cooldownMinutes Int        @default(2)
-  createdAt       DateTime   @default(now())
-  updatedAt       DateTime   @updatedAt
+  id                    String     @id @default(cuid())
+  cameraId              String
+  camera                Camera     @relation(fields: [cameraId], references: [id], onDelete: Cascade)
+  textAsTyped           String
+  strictText            String
+  videodbEventId        String?
+  videodbAlertId        String?    @unique
+  /// Which VideoDB description index the alert is attached to (re-attach when it changes)
+  attachedDescriptionId String?
+  status                RuleStatus @default(active)
+  cooldownMinutes       Int        @default(2)
+  createdAt             DateTime   @default(now())
+  updatedAt             DateTime   @updatedAt
 
   alerts Alert[]
 
@@ -108,8 +121,10 @@ model StreamSession {
   id               String    @id @default(cuid())
   cameraId         String
   camera           Camera    @relation(fields: [cameraId], references: [id], onDelete: Cascade)
+  videodbStreamId  String?
   onAt             DateTime  @default(now())
   offAt            DateTime?
+  offReason        String?
   minutes          Float?
   estimatedCostUsd Float?
 
