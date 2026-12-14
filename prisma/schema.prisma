@@ -1,8 +1,8 @@
 // Kavach X v2 database. Connection URLs live in prisma.config.ts (CLI) and lib/prisma.ts (app).
 
 generator client {
-  provider = "prisma-client"
-  output   = "../lib/generated/prisma"
+  provider        = "prisma-client"
+  output          = "../lib/generated/prisma"
   // Lets a query load a record and its related rows in ONE database trip (relationLoadStrategy: "join").
   previewFeatures = ["relationJoins"]
 }
@@ -86,22 +86,26 @@ model Rule {
 }
 
 model Alert {
-  id         String      @id @default(cuid())
-  type       AlertType
-  ruleId     String?
-  rule       Rule?       @relation(fields: [ruleId], references: [id], onDelete: SetNull)
-  cameraId   String
-  camera     Camera      @relation(fields: [cameraId], references: [id], onDelete: Cascade)
-  startTime  DateTime
-  endTime    DateTime
-  confidence Float?
-  reason     String
-  clipUrl    String?
-  review     AlertReview @default(unreviewed)
-  receivedAt DateTime    @default(now())
+  id           String      @id @default(cuid())
+  type         AlertType
+  ruleId       String?
+  rule         Rule?       @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+  cameraId     String
+  camera       Camera      @relation(fields: [cameraId], references: [id], onDelete: Cascade)
+  startTime    DateTime
+  endTime      DateTime
+  confidence   Float?
+  reason       String
+  clipUrl      String?
+  /// The alert's clip saved in Cloudflare R2 (played from there once saved).
+  storedClipId String?
+  storedClip   StoredClip? @relation(fields: [storedClipId], references: [id], onDelete: SetNull)
+  review       AlertReview @default(unreviewed)
+  receivedAt   DateTime    @default(now())
 
   @@index([receivedAt])
   @@index([cameraId])
+  @@index([storedClipId])
 }
 
 model HealthCheck {
@@ -131,4 +135,26 @@ model StreamSession {
   estimatedCostUsd Float?
 
   @@index([cameraId, onAt])
+}
+
+enum ClipSource {
+  alert
+  search
+}
+
+/// A clip saved as an MP4 in Cloudflare R2 (bucket R2_BUCKET, public at R2_PUBLIC_URL). Kept forever.
+model StoredClip {
+  id        String     @id @default(cuid())
+  /// File name in the bucket, e.g. alerts/<alertId>.mp4 or search/<streamId>/<start>-<end>.mp4
+  key       String     @unique
+  /// Which AI stream and time window (unix seconds) the clip shows — one saved file per window.
+  streamId  String
+  startS    Int
+  endS      Int
+  bytes     Int
+  source    ClipSource
+  createdAt DateTime   @default(now())
+  alerts    Alert[]
+
+  @@unique([streamId, startS, endS])
 }

@@ -1,15 +1,19 @@
 // Our own clip page, so clips play inside the app.
 //   From Search: /clip?stream=rts-…&start=<unix s>&end=<unix s>  (clip is made when opened)
 //   From Alerts: /clip?alert=<alertId>                            (clip link saved with the alert)
+// Clips saved in Cloudflare R2 play from there (MP4). Otherwise the clip plays from the AI service
+// straight away and is saved to R2 in the background, so the next play comes from R2.
 import { Suspense } from "react";
 import { preconnect } from "react-dom";
-import { connection } from "next/server";
+import { after, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { brand, getClip } from "@/lib/videodb";
+import { findSearchClip, saveAlertClip, saveSearchClip, storedClipUrl, videoLink } from "@/lib/clip-store";
 import { BackButton, ClipMessage, ClipPlayer } from "./player";
 
 export const metadata = { title: "Clip · Kavach X" };
-export const maxDuration = 30;
+// Saving a clip to R2 runs after the page is sent (~10 s); allow time for it.
+export const maxDuration = 60;
 
 /** Seconds added before and after a search moment. */
 const PAD = 5;
@@ -19,7 +23,8 @@ const MAX_SECONDS = 10 * 60;
 const VIDEO_PIECES_ORIGIN = "https://rt.cdn.videodb.io";
 
 type Search = { stream?: string; start?: string; end?: string; alert?: string };
-type Clip = { src: string; cameraName: string; start: Date; end: Date };
+/** saved: playing the MP4 from R2 (true) or the AI service's stream (false). */
+type Clip = { src: string; cameraName: string; start: Date; end: Date; saved: boolean };
 
 export default function ClipPage(props: PageProps<"/clip">) {
   return (
@@ -49,7 +54,7 @@ async function ClipContent({ searchParams }: { searchParams: PageProps<"/clip">[
 
   // Open the connections to the video servers now, so the first piece of video arrives sooner.
   preconnect(new URL(clip.src).origin, { crossOrigin: "anonymous" });
-  preconnect(VIDEO_PIECES_ORIGIN, { crossOrigin: "anonymous" });
+  if (!clip.saved) preconnect(VIDEO_PIECES_ORIGIN, { crossOrigin: "anonymous" });
 
   return (
     <Frame
@@ -77,11 +82,19 @@ function Frame(props: { title: string; subtitle?: string; fallback: string; body
 }
 
 async function fromAlert(alertId: string): Promise<Clip> {
-  const alert = await prisma.alert.findUnique({ where: { id: alertId }, include: { camera: true } });
+  const alert = await prisma.alert.findUnique({
+    where: { id: alertId },
+    include: { camera: true, storedClip: true },
+  });
   if (!alert) throw new Error("This alert was not found.");
+  const base = { cameraName: alert.camera.name, start: alert.startTime, end: alert.endTime };
+
+  if (alert.storedClip) return { ...base, src: storedClipUrl(alert.storedClip.key), saved: true };
+
   const src = videoLink(alert.clipUrl);
   if (!src) throw new Error("This alert has no clip.");
-  return { src, cameraName: alert.camera.name, start: alert.startTime, end: alert.endTime };
+  after(() => saveAlertClip(alert.id).catch((e) => console.error("Clip save failed:", (e as Error).message))); // not saved yet (e.g. a failed upload) — try now
+  return { ...base, src, saved: false };
 }
 
 async function fromSearch(sp: Search): Promise<Clip> {
@@ -93,10 +106,13 @@ async function fromSearch(sp: Search): Promise<Clip> {
   }
   if (end - start > MAX_SECONDS) throw new Error("This clip is too long (max 10 minutes).");
 
-  const [made, camera] = await Promise.all([
-    getClip(stream, start - PAD, end + PAD).catch((e: Error) => {
-      throw new Error(`Could not make this clip: ${e.message}. The recording may not be stored for this time.`);
-    }),
+  // The clip's window in whole seconds — the same numbers are used to find and to save it.
+  const s0 = Math.floor(start - PAD);
+  const s1 = Math.ceil(end + PAD);
+  const base = { start: new Date(s0 * 1000), end: new Date(s1 * 1000) };
+
+  const [saved, camera] = await Promise.all([
+    findSearchClip(stream, s0, s1),
     prisma.camera.findFirst({
       where: {
         OR: [{ videodbStreamId: stream }, { streamSessions: { some: { videodbStreamId: stream } } }],
@@ -104,27 +120,20 @@ async function fromSearch(sp: Search): Promise<Clip> {
       select: { name: true },
     }),
   ]);
+  const cameraName = camera?.name ?? "Camera clip";
+
+  // Played before: straight from R2, no AI-service call needed.
+  if (saved) return { ...base, cameraName, src: saved.url, saved: true };
+
+  const made = await getClip(stream, s0, s1).catch((e: Error) => {
+    throw new Error(`Could not make this clip: ${e.message}. The recording may not be stored for this time.`);
+  });
   if (!made.streamUrl) throw new Error("Could not make this clip.");
 
-  return {
-    src: made.streamUrl,
-    cameraName: camera?.name ?? "Camera clip",
-    start: new Date((start - PAD) * 1000),
-    end: new Date((end + PAD) * 1000),
-  };
-}
-
-/** Saved links are either the direct video (.m3u8) or an older player link that carries it as ?url=. */
-function videoLink(saved: string | null): string | null {
-  if (!saved) return null;
-  try {
-    const u = new URL(saved);
-    const inner = u.searchParams.get("url");
-    const src = inner ? new URL(inner) : u;
-    return src.protocol === "https:" ? src.toString() : null;
-  } catch {
-    return null;
-  }
+  // First play: show it now from the AI service, and save it to R2 for next time.
+  const m3u8 = made.streamUrl;
+  after(() => saveSearchClip(stream, s0, s1, m3u8).catch((e) => console.error("Clip save failed:", (e as Error).message)));
+  return { ...base, cameraName, src: m3u8, saved: false };
 }
 
 function timeRange(start: Date, end: Date): string {

@@ -10,6 +10,7 @@ import { button } from "../ui";
 
 // Start downloading the player library as soon as this file loads in the browser,
 // instead of after the page has finished drawing.
+// (Only AI-service streams use it; saved MP4 clips don't.)
 const hlsModule = typeof window !== "undefined" ? import("hls.js") : null;
 
 export function ClipPlayer({ src }: { src: string }) {
@@ -34,6 +35,15 @@ export function ClipPlayer({ src }: { src: string }) {
     if (!el) return;
     let destroy: (() => void) | undefined;
     let cancelled = false;
+
+    // Saved clips (MP4 from clips.kavachx.io) play natively — no hls.js needed.
+    if (!/\.m3u8(\?|$)/i.test(new URL(src, window.location.href).pathname)) {
+      el.src = src;
+      return () => {
+        el.removeAttribute("src");
+        el.load();
+      };
+    }
 
     (async () => {
       const { default: Hls } = await (hlsModule ?? import("hls.js"));

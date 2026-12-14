@@ -12,6 +12,7 @@
   "dependencies": {
     "@prisma/adapter-neon": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "aws4fetch": "^1.0.20",
     "hls.js": "^1.7.5",
     "lucide-react": "^1.91.0",
     "next": "16.5.1",

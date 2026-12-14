@@ -326,6 +326,17 @@ export async function getClip(streamId: string, start: number, end: number): Pro
   return { streamUrl: d.stream_url as string, playerUrl: d.player_url as string };
 }
 
+/**
+ * Turns a clip (its .m3u8 stream link) into one MP4 file and returns a temporary download link.
+ * Takes ~10 s for a short clip (tested 14 Dec: 11 s clip → 0.5 MB MP4 in 9 s).
+ */
+export async function downloadMp4(streamUrl: string, name: string): Promise<string> {
+  const d = await call<Json>("POST", "download", { body: { stream_link: streamUrl, name } });
+  const url = (d.download_url as string | undefined) ?? undefined;
+  if (!url) throw new VideoDBError("did not return a download link for the clip");
+  return url;
+}
+
 // ---------- search ----------
 
 function toHits(results: Json[] | undefined, fallbackStreamId?: string): SearchHit[] {

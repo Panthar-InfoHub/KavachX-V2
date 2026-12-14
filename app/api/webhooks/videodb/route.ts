@@ -1,9 +1,13 @@
 // VideoDB alert webhook: POST /api/webhooks/videodb?token=<WEBHOOK_TOKEN>
 // Body (seen 13 Dec): { event_id: "alert-<alertId>", label, confidence, explanation,
 //   timestamp, start_time, end_time, stream_url, player_url }
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { secretMatches } from "@/lib/secret";
 import { prisma } from "@/lib/prisma";
+import { saveAlertClip } from "@/lib/clip-store";
+
+// Saving the clip to R2 runs after the reply (~10 s); allow time for it.
+export const maxDuration = 60;
 
 type Payload = {
   event_id?: string;
@@ -68,6 +72,10 @@ export async function POST(request: NextRequest) {
       clipUrl: body.stream_url ?? body.player_url ?? null,
     },
   });
+
+  // Answer the AI service at once; save the clip to R2 in the background.
+  // If this fails, the health check retries it within 30 min.
+  after(() => saveAlertClip(alert.id).catch((e) => console.error("Clip save failed:", (e as Error).message)));
 
   return NextResponse.json({ ok: true, alertId: alert.id });
 }

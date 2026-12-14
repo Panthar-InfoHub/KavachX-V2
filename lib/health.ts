@@ -7,6 +7,7 @@ import * as vdb from "@/lib/videodb";
 import { checkVideoLive } from "@/lib/vm-status";
 import { checkStarting, reconnectFresh, switchOff, MAX_ON_MINUTES } from "@/lib/camera-ai";
 import { findLeftoverStreams, stopLeftoverStreams } from "@/lib/orphan-streams";
+import { saveMissingAlertClips } from "@/lib/clip-store";
 
 /** A description older than this means VideoDB has stalled. */
 const FRESH_DESCRIPTION_MS = 2 * 60_000;
@@ -40,6 +41,18 @@ export async function runHealthCheck(cameraId?: string, gapMs = SCHEDULED_GAP_MS
     `Leftover-stream check failed: ${(e as Error).message}`,
   ]);
   for (const line of stopped) results.push({ camera: "Leftover AI stream", status: "warning", note: line });
+
+  // Scheduled run: save up to 3 alert clips to R2 that aren't saved yet (e.g. a failed upload).
+  if (!cameraId) {
+    const clips = await saveMissingAlertClips(3).catch((e) => ({ saved: 0, failed: [(e as Error).message] }));
+    if (clips.saved || clips.failed.length) {
+      results.push({
+        camera: "Saved clips",
+        status: clips.failed.length ? "warning" : "healthy",
+        note: `Saved ${clips.saved} alert clip(s) to storage${clips.failed.length ? `; failed: ${clips.failed.join(" | ")}` : ""}`,
+      });
+    }
+  }
 
   if (!cameraId) {
     await prisma.healthCheck.deleteMany({
