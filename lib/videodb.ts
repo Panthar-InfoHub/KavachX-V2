@@ -217,6 +217,25 @@ export async function stopDescriptions(streamId: string, indexId: string): Promi
   });
 }
 
+/** Every description job on a stream, with its status ("running", "stopped" …). */
+export async function listDescriptions(streamId: string): Promise<{ id: string; status: string }[]> {
+  const d = await call<{ scene_indexes?: Json[] }>("GET", `rtstream/${streamId}/index/scene`);
+  return (d.scene_indexes ?? [])
+    .map((i) => ({
+      id: (i.rtstream_index_id ?? i.scene_index_id ?? i.id) as string,
+      status: String(i.status ?? "unknown"),
+    }))
+    .filter((i) => i.id);
+}
+
+/** Stops a stream completely: every description job that isn't stopped, then the stream itself. */
+export async function stopEverything(streamId: string): Promise<void> {
+  for (const i of await listDescriptions(streamId)) {
+    if (i.status !== "stopped") await stopDescriptions(streamId, i.id).catch(() => {});
+  }
+  await stopStream(streamId);
+}
+
 /** Descriptions from the last `withinSeconds` seconds, newest first. */
 export async function latestDescriptions(
   streamId: string,

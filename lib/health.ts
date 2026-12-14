@@ -1,10 +1,12 @@
 // Phase 7 health check: video live on VM, AI descriptions fresh, max on-time. Server-side only.
 // Called every 30 min by cron-job.org (/api/cron/health) and by the "Check now" button.
+// The scheduled run also stops leftover AI streams (lib/orphan-streams.ts).
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import * as vdb from "@/lib/videodb";
 import { checkVideoLive } from "@/lib/vm-status";
 import { checkStarting, reconnectFresh, switchOff, MAX_ON_MINUTES } from "@/lib/camera-ai";
+import { findLeftoverStreams, stopLeftoverStreams } from "@/lib/orphan-streams";
 
 /** A description older than this means VideoDB has stalled. */
 const FRESH_DESCRIPTION_MS = 2 * 60_000;
@@ -22,6 +24,9 @@ export interface CameraHealth {
 const SCHEDULED_GAP_MS = 10_000;
 
 export async function runHealthCheck(cameraId?: string, gapMs = SCHEDULED_GAP_MS): Promise<CameraHealth[]> {
+  // Scheduled run only: note running streams no switched-on camera owns (checked again below).
+  const suspects = cameraId ? [] : await findLeftoverStreams().catch(() => []);
+
   const cameras = await prisma.camera.findMany({
     where: cameraId ? { id: cameraId } : undefined,
     include: withLatest,
@@ -29,6 +34,12 @@ export async function runHealthCheck(cameraId?: string, gapMs = SCHEDULED_GAP_MS
 
   // All cameras in parallel.
   const results = await Promise.all(cameras.map((c) => checkOne(c, gapMs)));
+
+  // Safety net: stop leftover streams that are still leftovers after the camera checks.
+  const stopped = await stopLeftoverStreams(suspects).catch((e) => [
+    `Leftover-stream check failed: ${(e as Error).message}`,
+  ]);
+  for (const line of stopped) results.push({ camera: "Leftover AI stream", status: "warning", note: line });
 
   if (!cameraId) {
     await prisma.healthCheck.deleteMany({
