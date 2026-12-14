@@ -43,7 +43,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function call<T = Json>(
   method: "GET" | "POST" | "PATCH" | "DELETE",
   path: string,
-  options: { body?: Json; params?: Record<string, string | number | undefined> } = {}
+  options: { body?: Json; params?: Record<string, string | number | undefined>; timeoutMs?: number } = {}
 ): Promise<T> {
   const url = new URL(`${API}/${path}`);
   for (const [k, v] of Object.entries(options.params ?? {})) {
@@ -58,6 +58,11 @@ async function call<T = Json>(
     },
     body: options.body ? JSON.stringify(options.body) : undefined,
     cache: "no-store",
+    // Optional time limit, so a slow reply can't hold a page open (e.g. the credit box).
+    signal: options.timeoutMs ? AbortSignal.timeout(options.timeoutMs) : undefined,
+  }).catch((e: Error) => {
+    if (e.name === "TimeoutError") throw new VideoDBError("took too long to reply");
+    throw e;
   });
 
   let json: Json;
@@ -433,6 +438,6 @@ export async function resumeRule(streamId: string, descriptionId: string, alertI
 // ---------- account ----------
 
 /** Account usage / credit (for the low-credit warning). Shape is passed through as-is. */
-export async function getUsage(): Promise<Json> {
-  return call<Json>("GET", "billing/usage");
+export async function getUsage(timeoutMs?: number): Promise<Json> {
+  return call<Json>("GET", "billing/usage", { timeoutMs });
 }

@@ -23,7 +23,7 @@ export type Result = { ok: true; message?: string } | { ok: false; error: string
 
 export async function creditBalance(): Promise<number | null> {
   try {
-    const u = await vdb.getUsage();
+    const u = await vdb.getUsage(8_000); // give up after 8 s: the page shows "—" + refresh instead of waiting
     return typeof u.credit_balance === "number" ? u.credit_balance : null;
   } catch {
     return null;
