@@ -76,25 +76,25 @@ export async function switchOn(cameraId: string): Promise<Result> {
     }
   }
 
+  // Two plain writes (the HTTP database mode has no transactions). The camera row goes first:
+  // it holds the stream ids, so the app can always find and switch off what was just started.
   const now = new Date();
-  await prisma.$transaction([
-    prisma.camera.update({
-      where: { id: cam.id },
-      data: {
-        videodbStreamId: ids.streamId,
-        videodbDescriptionId: ids.descriptionId,
-        isOn: true,
-        aiState: "starting",
-        aiError: null,
-        startingSince: now,
-        freshRetried: false,
-        lastOnAt: now,
-      },
-    }),
-    prisma.streamSession.create({
-      data: { cameraId: cam.id, videodbStreamId: ids.streamId, onAt: now },
-    }),
-  ]);
+  await prisma.camera.update({
+    where: { id: cam.id },
+    data: {
+      videodbStreamId: ids.streamId,
+      videodbDescriptionId: ids.descriptionId,
+      isOn: true,
+      aiState: "starting",
+      aiError: null,
+      startingSince: now,
+      freshRetried: false,
+      lastOnAt: now,
+    },
+  });
+  await prisma.streamSession.create({
+    data: { cameraId: cam.id, videodbStreamId: ids.streamId, onAt: now },
+  });
 
   // Attach this camera's active SOP rules to the descriptions (best-effort).
   let ruleNote = "";
