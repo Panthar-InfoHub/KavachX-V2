@@ -71,7 +71,7 @@ export async function createRule(input: {
   try {
     eventId = await vdb.createEvent(strict, label(text));
   } catch (e) {
-    return { ok: false, error: `VideoDB: ${(e as Error).message}` };
+    return { ok: false, error: `Kavach AI: ${(e as Error).message}` };
   }
 
   await prisma.rule.create({
@@ -115,7 +115,7 @@ export async function resumeRule(ruleId: string): Promise<Result> {
     try {
       await attachRules(rule.cameraId, s, d);
     } catch (e) {
-      return { ok: true, message: `Resumed. VideoDB will update at next switch-on (${(e as Error).message}).` };
+      return { ok: true, message: `Resumed. Kavach AI will update at next switch-on (${(e as Error).message}).` };
     }
   }
   return { ok: true };

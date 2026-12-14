@@ -1,16 +1,123 @@
 @import "tailwindcss";
+@import "../src/styles/tokens.css";
 
-/* One fixed dark theme for the whole app (does not follow the OS setting). */
+/* Light theme variant: light:hidden, light:block … (html[data-theme="light"]) */
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+
+/*
+ * Design system → Tailwind names. Tailwind's own palette, sizes and radii are switched off,
+ * so only these exist: colours come from tokens.css, sizes follow the type scale.
+ */
+@theme {
+  --color-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --font-*: initial;
+
+  /* Type scale 12/14/16/20/24/32/48/64 — body line-height 1.5 */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.15;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 1.15;
+  --text-2xl: 2rem;
+  --text-2xl--line-height: 1.15;
+  --text-3xl: 3rem;
+  --text-3xl--line-height: 1.15;
+  --text-4xl: 4rem;
+  --text-4xl--line-height: 1.15;
+
+  --leading-heading: 1.15;
+  --leading-body: 1.5;
+
+  /* Radius: 8px cards, 6px buttons, full for pills */
+  --radius-card: 8px;
+  --radius-button: 6px;
+  --radius-full: 9999px;
+}
+
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-sans: var(--font-inter), ui-sans-serif, sans-serif;
+
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-canvas: var(--k-bg);
+  --color-surface: var(--k-surface);
+  --color-raised: var(--k-raised);
+  --color-sunken: var(--k-sunken);
+  --color-overlay: var(--k-overlay);
+
+  --color-line: var(--k-border);
+  --color-line-strong: var(--k-border-strong);
+
+  --color-fg: var(--k-fg);
+  --color-muted: var(--k-muted);
+  --color-subtle: var(--k-subtle);
+
+  --color-accent: var(--k-accent);
+  --color-accent-hover: var(--k-accent-hover);
+  --color-accent-active: var(--k-accent-active);
+  --color-on-accent: var(--k-on-accent);
+  --color-accent-text: var(--k-accent-text);
+  --color-accent-soft: var(--k-accent-soft);
+  --color-focus: var(--k-focus);
+
+  --color-success: var(--k-success);
+  --color-success-soft: var(--k-success-soft);
+  --color-warning: var(--k-warning);
+  --color-warning-soft: var(--k-warning-soft);
+  --color-danger: var(--k-danger);
+  --color-danger-soft: var(--k-danger-soft);
+
+  --color-video: var(--k-video);
+  --color-on-video: var(--k-on-video);
+
+  --shadow-card: var(--k-shadow);
 }
 
-html {
-  color-scheme: dark;
-}
+@layer base {
+  html {
+    background: var(--k-bg);
+  }
 
-body {
-  background: #0b0f14;
-  color: #e4e7eb;
+  body {
+    background: var(--k-bg);
+    color: var(--k-fg);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--leading-body);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    line-height: var(--leading-heading);
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+
+  /* Visible focus ring on every interactive element (keyboard only). */
+  :focus-visible {
+    outline: 2px solid var(--k-focus);
+    outline-offset: 2px;
+    border-radius: var(--radius-button);
+  }
+
+  ::selection {
+    background: var(--k-accent-soft);
+  }
+
+  /* Numbers line up in tables, timers and costs. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
 }

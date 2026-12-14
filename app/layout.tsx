@@ -1,59 +1,56 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Fraunces, Inter } from "next/font/google";
+import Image from "next/image";
 import Link from "next/link";
 import { NavLinks } from "./nav-links";
+import { ThemeToggle } from "./theme-toggle";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"], display: "swap" });
+const inter = Inter({ variable: "--font-inter", subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
   title: "Kavach X",
   description: "Search and SOP alerts for your existing CCTV cameras",
 };
 
+// Runs before the first paint: applies the saved theme so the page never flashes the wrong one.
+const themeScript = `try{if(localStorage.getItem("theme")==="light")document.documentElement.dataset.theme="light"}catch(e){}`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="flex min-h-full flex-col font-sans">
-        <header className="sticky top-0 z-10 border-b border-white/10 bg-[#0b0f14]/90 backdrop-blur">
-          <nav className="mx-auto flex h-14 max-w-6xl items-center gap-8 px-6">
-            <Link href="/cameras" className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-400">
-                <ShieldIcon />
-              </span>
-              <span className="font-semibold tracking-tight text-white">
-                Kavach X
-              </span>
+    <html lang="en" className={`${fraunces.variable} ${inter.variable} h-full`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
+      <body className="flex min-h-full flex-col">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-20 focus:rounded-button focus:bg-raised focus:px-4 focus:py-2 focus:text-sm"
+        >
+          Skip to content
+        </a>
+        <header className="sticky top-0 z-10 border-b border-line bg-overlay backdrop-blur">
+          {/* Phones: logo + theme on the first row, menu on its own row. Wider: one 64px row. */}
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-2 px-4 pb-2 pt-4 sm:h-16 sm:flex-nowrap sm:px-6 sm:py-0">
+            <Link href="/cameras" aria-label="Kairos — home" className="shrink-0 rounded-button">
+              {/* White logo on the dark theme, dark logo on the light theme. */}
+              <Image src="/kairos-logo.png" alt="Kairos" width={702} height={76} priority className="h-4 w-auto light:hidden" />
+              <Image src="/kairos-logo-dark.png" alt="Kairos" width={702} height={76} priority className="hidden h-4 w-auto light:block" />
             </Link>
+            <div className="ml-auto shrink-0 sm:order-last">
+              <ThemeToggle />
+            </div>
             <NavLinks />
-          </nav>
+          </div>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
+        <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
           {children}
         </main>
-        <footer className="border-t border-white/5 py-4 text-center text-xs text-slate-600">
-          Kavach X · AI for your existing CCTV
+        <footer className="border-t border-line">
+          <p className="mx-auto max-w-6xl px-4 py-6 text-xs text-subtle sm:px-6">Kavach X · AI for your existing CCTV</p>
         </footer>
       </body>
     </html>
-  );
-}
-
-function ShieldIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-4 w-4">
-      <path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z" strokeLinejoin="round" />
-    </svg>
   );
 }

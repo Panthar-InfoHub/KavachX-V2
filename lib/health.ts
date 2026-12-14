@@ -18,14 +18,17 @@ export interface CameraHealth {
   note: string | null;
 }
 
-export async function runHealthCheck(cameraId?: string): Promise<CameraHealth[]> {
+/** Scheduled check (cron) waits 10 s to be sure video bytes are growing; "Check now" uses 3 s. */
+const SCHEDULED_GAP_MS = 10_000;
+
+export async function runHealthCheck(cameraId?: string, gapMs = SCHEDULED_GAP_MS): Promise<CameraHealth[]> {
   const cameras = await prisma.camera.findMany({
     where: cameraId ? { id: cameraId } : undefined,
     include: withLatest,
   });
 
-  // All cameras in parallel (each video check waits 10 s).
-  const results = await Promise.all(cameras.map(checkOne));
+  // All cameras in parallel.
+  const results = await Promise.all(cameras.map((c) => checkOne(c, gapMs)));
 
   if (!cameraId) {
     await prisma.healthCheck.deleteMany({
@@ -42,35 +45,48 @@ const withLatest = {
 
 type CameraWithLatest = Prisma.CameraGetPayload<{ include: typeof withLatest }>;
 
-async function checkOne(cam: CameraWithLatest): Promise<CameraHealth> {
+/** Stream status + time of the latest description. Never throws (errors come back as text). */
+async function readAiStatus(
+  streamId: string,
+  descriptionId: string | null
+): Promise<{ on: boolean; lastDescriptionAt: Date | null; error?: string }> {
+  try {
+    const [stream, d] = await Promise.all([
+      vdb.getStream(streamId),
+      descriptionId ? vdb.latestDescription(streamId, descriptionId, 600) : null,
+    ]);
+    return { on: stream.status === "connected", lastDescriptionAt: d ? new Date(d.end * 1000) : null };
+  } catch (e) {
+    return { on: false, lastDescriptionAt: null, error: (e as Error).message };
+  }
+}
+
+async function checkOne(cam: CameraWithLatest, gapMs: number): Promise<CameraHealth> {
   const notes: string[] = [];
   let status = "healthy" as Status;
   const worse = (s: Status) => {
     if (s === "failed" || (s === "warning" && status === "healthy")) status = s;
   };
 
-  // 1) Video on the VM
-  const video = await checkVideoLive(cam.mediamtxPath, 10_000);
+  const aiActive = cam.aiState === "on" || cam.aiState === "starting";
+
+  // 1) Video on the VM and 2) AI status — read at the same time (they don't depend on each other).
+  const [video, ai] = await Promise.all([
+    checkVideoLive(cam.mediamtxPath, gapMs),
+    aiActive && cam.videodbStreamId ? readAiStatus(cam.videodbStreamId, cam.videodbDescriptionId) : null,
+  ]);
   if (!video.live) {
     worse("failed");
     notes.push(video.note ?? "No video");
   }
 
-  // 2) VideoDB (only when AI is on or starting)
-  const aiActive = cam.aiState === "on" || cam.aiState === "starting";
   let videodbOn = false;
   let lastDescriptionAt: Date | null = null;
 
   if (aiActive && cam.videodbStreamId) {
-    try {
-      videodbOn = (await vdb.getStream(cam.videodbStreamId)).status === "connected";
-      if (cam.videodbDescriptionId) {
-        const d = await vdb.latestDescription(cam.videodbStreamId, cam.videodbDescriptionId, 600);
-        lastDescriptionAt = d ? new Date(d.end * 1000) : null;
-      }
-    } catch (e) {
-      notes.push(`VideoDB unreachable: ${(e as Error).message}`);
-    }
+    if (ai?.error) notes.push(`Kavach AI unreachable: ${ai.error}`);
+    videodbOn = ai?.on ?? false;
+    lastDescriptionAt = ai?.lastDescriptionAt ?? null;
 
     const onAt = cam.streamSessions[0]?.onAt ?? cam.lastOnAt;
     const onMinutes = onAt ? (Date.now() - onAt.getTime()) / 60_000 : 0;

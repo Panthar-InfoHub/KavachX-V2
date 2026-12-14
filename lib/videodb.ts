@@ -19,16 +19,21 @@ const FRAMES_PER_WINDOW = 5;
 
 type Json = Record<string, unknown>;
 
+/** Users only ever see "Kavach AI": swaps the provider's name out of any message, including the API's own text. */
+export function brand(message: string): string {
+  return message.replace(/video\s?db/gi, "Kavach AI");
+}
+
 export class VideoDBError extends Error {
   constructor(message: string, public status?: number) {
-    super(message);
+    super(brand(message));
     this.name = "VideoDBError";
   }
 }
 
 function apiKey(): string {
   const key = process.env.VIDEODB_API_KEY;
-  if (!key) throw new VideoDBError("VIDEODB_API_KEY is not set");
+  if (!key) throw new VideoDBError("AI service key is not set");
   return key;
 }
 
@@ -59,12 +64,12 @@ async function call<T = Json>(
   try {
     json = (await res.json()) as Json;
   } catch {
-    throw new VideoDBError(`VideoDB ${method} /${path}: HTTP ${res.status} (not JSON)`, res.status);
+    throw new VideoDBError(`request failed (HTTP ${res.status})`, res.status);
   }
 
   if (!res.ok || json.success === false) {
     const msg = (json.message as string) ?? `HTTP ${res.status}`;
-    throw new VideoDBError(`VideoDB ${method} /${path}: ${msg}`, res.status);
+    throw new VideoDBError(`request failed (${msg})`, res.status);
   }
 
   // Some jobs reply "processing" with an output_url to poll.
@@ -87,10 +92,10 @@ async function pollOutput<T>(outputUrl: string, maxMs = 60_000): Promise<T> {
     const json = (await res.json()) as Json;
     if (json.status === "processing" || json.status === "in progress") continue;
     const out = (json.response as Json | undefined) ?? json;
-    if (out.success === false) throw new VideoDBError(`VideoDB job failed: ${out.message}`);
+    if (out.success === false) throw new VideoDBError(`job failed (${out.message})`);
     return (out.data ?? out) as T;
   }
-  throw new VideoDBError("VideoDB job timed out");
+  throw new VideoDBError("job timed out");
 }
 
 // ---------- camera address ----------
@@ -196,7 +201,7 @@ export async function startDescriptions(streamId: string, prompt: string): Promi
     },
   });
   const id = d.rtstream_index_id as string | undefined;
-  if (!id) throw new VideoDBError("VideoDB did not return a description index ID");
+  if (!id) throw new VideoDBError("did not return a description ID");
   return id;
 }
 
@@ -348,7 +353,7 @@ export async function createEvent(strictText: string, label: string): Promise<st
     body: { event_prompt: strictText, label },
   });
   const eventId = ev.event_id as string | undefined;
-  if (!eventId) throw new VideoDBError("VideoDB did not return an event ID");
+  if (!eventId) throw new VideoDBError("did not return an event ID");
   return eventId;
 }
 
@@ -379,7 +384,7 @@ export async function attachAlert(
     body: { event_id: eventId, callback_url: callbackUrl },
   });
   const alertId = al.alert_id as string | undefined;
-  if (!alertId) throw new VideoDBError("VideoDB did not return an alert ID");
+  if (!alertId) throw new VideoDBError("did not return an alert ID");
   return alertId;
 }
 

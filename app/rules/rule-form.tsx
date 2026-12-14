@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { strictRule } from "@/lib/prompts";
+import { Loader2 } from "lucide-react";
+import { button, card, ErrorNote, field, fieldBase, label } from "../ui";
 import { createRuleAction } from "./actions";
 
 const examples = [
@@ -31,78 +33,91 @@ export function RuleForm({ cameras }: { cameras: { id: string; name: string }[] 
     });
   }
 
-  const field =
-    "w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-white placeholder:text-slate-600 focus:border-emerald-500/50 focus:outline-none";
+  const tooShort = text.trim().length < 5;
 
   return (
-    <form onSubmit={submit} className="rounded-xl border border-white/10 bg-white/[0.03] p-5">
-      <h2 className="text-base font-medium text-white">New rule</h2>
+    <form onSubmit={submit} className={`${card} p-4 sm:p-6`} aria-labelledby="new-rule">
+      <h2 id="new-rule" className="text-lg text-fg">
+        New rule
+      </h2>
+      <p className="mt-1 text-sm text-muted">The AI raises an alert with a clip when this happens.</p>
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-[1fr_140px]">
-        <label className="block">
-          <span className="mb-1 block text-xs text-slate-400">Camera</span>
-          <select value={cameraId} onChange={(e) => setCameraId(e.target.value)} className={`${field} capitalize`}>
+      <div className="mt-6 grid gap-4 sm:grid-cols-[1fr_128px]">
+        <div>
+          <label htmlFor="rule-camera" className={label}>Camera</label>
+          <select
+            id="rule-camera"
+            value={cameraId}
+            onChange={(e) => setCameraId(e.target.value)}
+            className={`${field} capitalize`}
+          >
             {cameras.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
             ))}
           </select>
-        </label>
-        <label className="block">
-          <span className="mb-1 block text-xs text-slate-400">Cool-down (min)</span>
+        </div>
+        <div>
+          <label htmlFor="rule-cooldown" className={label}>Cool-down (min)</label>
           <input
+            id="rule-cooldown"
             type="number"
             min={0}
             max={120}
             value={cooldown}
             onChange={(e) => setCooldown(Number(e.target.value))}
-            className={field}
+            className={`${field} tabular`}
           />
-        </label>
+        </div>
       </div>
 
-      <label className="mt-4 block">
-        <span className="mb-1 block text-xs text-slate-400">Alert me when…</span>
-        <input
+      <div className="mt-4">
+        <label htmlFor="rule-text" className={label}>Alert me when…</label>
+        <textarea
+          id="rule-text"
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="e.g. a person is standing at the reception desk"
           maxLength={300}
-          className={field}
+          rows={3}
+          className={`${fieldBase} resize-none py-2`}
         />
-      </label>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {examples.map((ex) => (
-          <button
-            key={ex}
-            type="button"
-            onClick={() => setText(ex)}
-            className="rounded-full border border-white/10 px-2.5 py-0.5 text-xs text-slate-400 hover:bg-white/5"
-          >
-            {ex}
-          </button>
-        ))}
       </div>
+      <ul className="mt-3 flex flex-wrap gap-2" aria-label="Examples">
+        {examples.map((ex) => (
+          <li key={ex}>
+            <button
+              type="button"
+              onClick={() => setText(ex)}
+              className="inline-flex h-8 items-center rounded-full border border-line px-3 text-xs text-muted transition-colors hover:border-line-strong hover:text-fg"
+            >
+              {ex}
+            </button>
+          </li>
+        ))}
+      </ul>
 
-      {text.trim().length >= 5 && (
-        <div className="mt-4 rounded-lg bg-black/30 px-3 py-2.5">
-          <p className="text-xs text-slate-500">Strict wording sent to the AI</p>
-          <p className="mt-1 text-xs leading-relaxed text-slate-300">{strictRule(text)}</p>
+      {!tooShort && (
+        <div className="mt-4 rounded-button bg-sunken p-3">
+          <p className="text-xs font-medium text-subtle">Strict wording sent to the AI</p>
+          <p className="mt-1 text-xs text-muted">{strictRule(text)}</p>
         </div>
       )}
 
-      <div className="mt-5 flex items-center gap-3">
-        <button
-          type="submit"
-          disabled={pending || text.trim().length < 5 || !cameraId}
-          className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-black hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
-        >
+      <div className="mt-6 flex flex-col gap-3">
+        <button type="submit" disabled={pending || tooShort || !cameraId} className={`${button.primary} w-full`}>
+          {pending && <Loader2 size={16} aria-hidden className="animate-spin" />}
           {pending ? "Creating…" : "Create rule"}
         </button>
-        {result && (
-          <span className={`text-xs ${result.ok ? "text-emerald-300" : "text-red-300"}`}>{result.text}</span>
-        )}
+        {result &&
+          (result.ok ? (
+            <p role="status" className="text-xs text-success">
+              {result.text}
+            </p>
+          ) : (
+            <ErrorNote>{result.text}</ErrorNote>
+          ))}
       </div>
     </form>
   );

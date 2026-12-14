@@ -1,0 +1,575 @@
+{
+ "date": "2026-12-13",
+ "cameras": [
+  {
+   "name": "ws reception",
+   "path": "kavach-site2/ch8",
+   "sessions": [
+    {
+     "on": "2026-12-13T12:14:05.188Z",
+     "off": "2026-12-13T12:15:16.236Z",
+     "minutes": 1.2,
+     "cost": 0.02,
+     "reason": "switched off"
+    },
+    {
+     "on": "2026-12-13T12:15:35.799Z",
+     "off": "2026-12-13T12:16:10.118Z",
+     "minutes": 0.6,
+     "cost": 0.01,
+     "reason": "switched off"
+    },
+    {
+     "on": "2026-12-13T12:26:04.852Z",
+     "off": "2026-12-13T12:27:27.179Z",
+     "minutes": 1.4,
+     "cost": 0.02,
+     "reason": "switched off"
+    },
+    {
+     "on": "2026-12-13T12:43:26.354Z",
+     "off": "2026-12-13T12:46:00.005Z",
+     "minutes": 2.6,
+     "cost": 0.04,
+     "reason": "switched off"
+    },
+    {
+     "on": "2026-12-13T12:57:56.316Z",
+     "off": "2026-12-13T13:00:41.364Z",
+     "minutes": 2.8,
+     "cost": 0.05,
+     "reason": "switched off"
+    },
+    {
+     "on": "2026-12-13T16:59:00.882Z",
+     "off": "2026-12-13T17:01:22.615Z",
+     "minutes": 2.4,
+     "cost": 0.04,
+     "reason": "switched off"
+    }
+   ],
+   "health": [
+    {
+     "at": "2026-12-13T12:22:33.803Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T12:24:13.852Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T12:26:57.689Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T12:27:27.711Z",
+     "status": "warning",
+     "video": true,
+     "note": "AI switched off automatically after 1 min (limit 1 min)"
+    },
+    {
+     "at": "2026-12-13T12:52:29.507Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T13:01:28.945Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T13:31:12.807Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T14:01:28.094Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T14:11:02.311Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T14:31:14.851Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T15:01:29.340Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T15:31:13.881Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T16:01:34.548Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T16:31:16.145Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T17:01:32.219Z",
+     "status": "warning",
+     "video": true,
+     "note": "AI is still starting"
+    },
+    {
+     "at": "2026-12-13T17:12:12.046Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T17:31:18.059Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T18:01:30.809Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    }
+   ],
+   "records": [
+    {
+     "start": 1797162964.327769,
+     "end": 1797162975.3687928,
+     "text": "2 people are clearly visible: one woman seated at the reception desk working with papers, and one man standing at the counter facing her."
+    },
+    {
+     "start": 1797162977.3718014,
+     "end": 1797162987.3798287,
+     "text": "2 people are visible: one woman seated at the reception desk, and one man standing in front of the desk. The woman is handling papers and the man is leaning over the counter, looking at the documents."
+    },
+    {
+     "start": 1797162989.3748302,
+     "end": 1797162999.3758407,
+     "text": "2 people visible. One person is seated at the reception desk, and one person is standing at the desk looking at papers."
+    },
+    {
+     "start": 1797163001.362842,
+     "end": 1797163011.3808274,
+     "text": "2 people are visible. One person is seated at the reception desk, and one person is standing at the desk looking at papers."
+    },
+    {
+     "start": 1797163013.3648312,
+     "end": 1797163023.5138693,
+     "text": "2 people are clearly visible. One person is seated at the reception desk, and one person is standing at the counter looking at papers."
+    },
+    {
+     "start": 1797163025.518882,
+     "end": 1797163037.3818715,
+     "text": "3 people visible. One person sits at the reception desk, one person stands at the desk handling papers, and one person walks up the stairs on the right."
+    },
+    {
+     "start": 1797163039.3818736,
+     "end": 1797163051.3658602,
+     "text": "2 people visible. One woman is seated at the reception desk, and one man is standing at the desk writing on papers."
+    },
+    {
+     "start": 1797163053.3838649,
+     "end": 1797163065.3599095,
+     "text": "3 people visible. One woman is seated at the reception desk on the left, and one man is standing at the desk looking at papers. Another man is walking on the stairs/ramp area on the right."
+    },
+    {
+     "start": 1797163067.3899126,
+     "end": 1797163078.3849695,
+     "text": "2 people: one woman is seated at the reception desk, looking down at papers; one man is standing at the desk, handling documents before walking away."
+    },
+    {
+     "start": 1797163079.384977,
+     "end": 1797163091.3819888,
+     "text": "1 person is visible, seated at the reception desk on the left and handling papers or a small object. No one else is clearly visible."
+    },
+    {
+     "start": 1797163093.3789895,
+     "end": 1797163103.381969,
+     "text": "2 people are visible. One person is seated at the reception desk, and one person is standing in front of the desk near the stairs."
+    },
+    {
+     "start": 1797163105.3679688,
+     "end": 1797163115.3809695,
+     "text": "Two people are visible at the reception desk: one seated woman is working at the desk, and one standing man is facing her."
+    },
+    {
+     "start": 1797163117.3709652,
+     "end": 1797163129.3599563,
+     "text": "2 people are visible at the reception desk. One person is seated behind the counter using a laptop and papers, and one person is standing in front of the desk facing them."
+    },
+    {
+     "start": 1797163131.3669562,
+     "end": 1797163143.3789458,
+     "text": "2 people are visible at the reception desk: one seated behind the desk and one standing in front of it. A third person walks through the right-side corridor near the motorcycles."
+    },
+    {
+     "start": 1797164052.473421,
+     "end": 1797164063.4743865,
+     "text": "4 people are visible at the reception desk: one seated woman is working at the computer, and three people are standing at the counter looking at papers. Another person is walking on the stair landing at the right."
+    },
+    {
+     "start": 1797164065.4713807,
+     "end": 1797164075.503361,
+     "text": "3 people are visible at the reception desk. One person sits behind the desk, and two people stand in front of it talking or looking at papers."
+    },
+    {
+     "start": 1797164077.4613543,
+     "end": 1797164088.472309,
+     "text": "3 people are at the reception desk: one person is seated behind the desk, and two people are standing in front of it. They appear to be talking or handling papers; no one is on the stairs."
+    },
+    {
+     "start": 1797164090.4123027,
+     "end": 1797164101.459266,
+     "text": "Four people are visible: two at the reception desk, one standing in front of the desk, and one walking along the corridor near the stairs. The receptionist is seated and working at the desk, the man in front of her is standing still, and the person in the corridor is walking past."
+    },
+    {
+     "start": 1797164102.4802625,
+     "end": 1797164113.458226,
+     "text": "3 people are visible. Two people are at the reception desk, one seated and working at the computer and one standing beside the desk; another person is walking on the stair landing to the right."
+    },
+    {
+     "start": 1797164142.4488664,
+     "end": 1797164152.4667628,
+     "text": "4 people visible: two women are seated at the reception desk working, one man in a yellow sweater is standing by the desk, and one man in dark clothing is walking near the glass corridor."
+    },
+    {
+     "start": 1797164153.476753,
+     "end": 1797164165.4466252,
+     "text": "4 people are visible at the reception desk. Three stand by the counter while one seated person works at the computer."
+    },
+    {
+     "start": 1797164769.9814148,
+     "end": 1797164781.963411,
+     "text": "3 people are visible. One woman is seated at the reception desk, and two men are standing at the desk near her, appearing to hand over or check papers."
+    },
+    {
+     "start": 1797164783.9784093,
+     "end": 1797164793.9923658,
+     "text": "3 people are visible at the reception desk. One seated person is working at the computer, and two standing people are leaning over the desk looking at papers."
+    },
+    {
+     "start": 1797164795.995345,
+     "end": 1797164807.9881985,
+     "text": "3 people are visible at the reception desk. One person is seated behind the desk, and two people are standing and writing on papers at the counter."
+    },
+    {
+     "start": 1797164809.9821439,
+     "end": 1797164821.0929973,
+     "text": "3 people are visible: one person is seated at the reception desk, and two people are standing at the counter. They appear to be writing or handling paperwork at the desk."
+    },
+    {
+     "start": 1797164823.1029756,
+     "end": 1797164833.3498518,
+     "text": "3 people are visible at the reception desk. One person is seated behind the desk working on a computer, and two people are standing at the counter writing on papers."
+    },
+    {
+     "start": 1797165813.410497,
+     "end": 1797165825.3534873,
+     "text": "2 people visible. One man stands behind the reception desk looking down at papers; another man walks down the stairs on the right."
+    },
+    {
+     "start": 1797165827.3564856,
+     "end": 1797165839.334476,
+     "text": "4 people are visible. Three stand at the reception desk looking at papers, and one person sits in the red chair beside the desk."
+    },
+    {
+     "start": 1797165840.3544753,
+     "end": 1797165850.3564677,
+     "text": "4 people are visible at the reception desk: one woman is seated working at a laptop, and three people stand around the counter looking at papers or the desk. A fifth person is visible in the background on the walkway near the stairs."
+    },
+    {
+     "start": 1797165851.3714693,
+     "end": 1797165863.2595162,
+     "text": "5 people are visible at the reception desk. One person sits behind the desk, three people stand at the counter looking at papers, and one person walks on the stairway landing outside on the right."
+    },
+    {
+     "start": 1797165864.3475163,
+     "end": 1797165875.3485317,
+     "text": "5 people are visible at the reception desk, with two standing over the counter, one seated behind it, and two others waiting nearby. One person is visible on the stair landing to the right, walking down toward the reception area."
+    },
+    {
+     "start": 1797165877.3515322,
+     "end": 1797165887.3605351,
+     "text": "5 people are visible at the reception desk, standing or sitting while looking at papers and the counter. One person is also visible on the right side near the stairs, walking out of frame."
+    },
+    {
+     "start": 1797165889.3475358,
+     "end": 1797165899.35054,
+     "text": "4 people are visible at the reception desk. One person is seated behind the desk, one stands facing the desk, one stands on the right reading papers, and one stands near the glass wall behind them."
+    },
+    {
+     "start": 1797165901.3665407,
+     "end": 1797165912.3565452,
+     "text": "4 people are visible at the reception desk, with one seated staff member and three standing nearby. One man is looking at papers on the desk, one woman is standing beside him with papers, and one man is standing in front of the desk."
+    },
+    {
+     "start": 1797165914.261546,
+     "end": 1797165924.3545504,
+     "text": "4 people are visible at the reception desk. One person is seated behind the desk, and three people are standing around the counter looking at papers."
+    },
+    {
+     "start": 1797165926.3345516,
+     "end": 1797165936.343562,
+     "text": "4 people are visible at the reception desk. One person is seated at the desk using a laptop, while three others are standing around the counter looking at papers."
+    },
+    {
+     "start": 1797165937.3435633,
+     "end": 1797165948.340616,
+     "text": "4 people are clearly visible at the reception desk. One seated person is working at the computer, and three others are standing nearby looking at papers."
+    },
+    {
+     "start": 1797166682.2889264,
+     "end": 1797166693.2689006,
+     "text": "Five people are visible: three women are at and behind the reception desk, one woman is standing by the desk, and one man is walking down the stairs on the right."
+    },
+    {
+     "start": 1797166694.2908983,
+     "end": 1797166705.2888725,
+     "text": "5 people are visible. One woman is seated at the reception desk, and another woman is standing behind the desk working; three people are standing near the glass doors by the reception."
+    },
+    {
+     "start": 1797166707.2508678,
+     "end": 1797166717.292843,
+     "text": "4 people are visible: one person sits at the reception desk, and three people stand near the glass door by the stairs."
+    },
+    {
+     "start": 1797166719.3068383,
+     "end": 1797166730.2668107,
+     "text": "Four people are visible: one seated at the reception desk, one standing behind the desk, and two standing by the glass wall near the entrance. One person is standing at the desk facing the receptionist."
+    },
+    {
+     "start": 1797166731.305808,
+     "end": 1797166742.2837794,
+     "text": "5 people are visible. One person is seated at the reception desk, one person stands in front of the desk, and three people are near the glass doorway."
+    },
+    {
+     "start": 1797166743.3057761,
+     "end": 1797166754.3017273,
+     "text": "5 people are visible at the reception desk. One person is seated behind the desk working on a computer, two people stand at the counter, and two more people stand near the glass partition behind them."
+    },
+    {
+     "start": 1797166756.3057218,
+     "end": 1797166768.283698,
+     "text": "4 people are visible at the reception desk: one woman is seated working at the computer, one woman is standing beside the desk, and two people are standing near the glass wall behind them. One person is also walking on the stairs/ramp area on the right."
+    },
+    {
+     "start": 1797166770.274692,
+     "end": 1797166781.2336583,
+     "text": "4 people are clearly visible at the reception desk, and 2 people are walking on the stair/ramp area on the right. One person is seated at the desk, and the others are standing or walking nearby."
+    },
+    {
+     "start": 1797166782.288655,
+     "end": 1797166793.3016217,
+     "text": "6 people are clearly visible: two seated at the reception desk, one standing at the desk, and three standing or walking near the glass wall and stairs. One person is walking on the stairs at the right."
+    },
+    {
+     "start": 1797166795.249616,
+     "end": 1797166805.260581,
+     "text": "4 people are clearly visible: one woman is seated at the reception desk, one man is standing at the desk, and two women are standing by the glass wall near the reception. One person is walking on the stair landing area to the right."
+    },
+    {
+     "start": 1797166807.2535741,
+     "end": 1797166817.2925432,
+     "text": "5 people are visible. One person sits at the reception desk working on a laptop, one person stands by the desk, and three people stand near the glass partition by the reception area."
+    },
+    {
+     "start": 1797166818.2965407,
+     "end": 1797166828.3125627,
+     "text": "4 people visible: one woman is seated at the reception desk using a computer, one man is standing beside the desk, one woman is walking behind the glass corridor, and one person is partially visible at the left edge near the reception."
+    },
+    {
+     "start": 1797181148.8833826,
+     "end": 1797181158.9293895,
+     "text": "empty, no people"
+    },
+    {
+     "start": 1797181160.9183908,
+     "end": 1797181170.9553993,
+     "text": "empty, no people"
+    },
+    {
+     "start": 1797181173.0054011,
+     "end": 1797181184.9594116,
+     "text": "empty, no people"
+    },
+    {
+     "start": 1797181186.9814134,
+     "end": 1797181197.708423,
+     "text": "empty, no people"
+    },
+    {
+     "start": 1797181198.7264237,
+     "end": 1797181208.7464325,
+     "text": "empty, no people"
+    },
+    {
+     "start": 1797181210.7414339,
+     "end": 1797181220.7792878,
+     "text": "empty, no people"
+    },
+    {
+     "start": 1797181221.8022885,
+     "end": 1797181232.778293,
+     "text": "empty, no people"
+    },
+    {
+     "start": 1797181233.8822913,
+     "end": 1797181245.8792512,
+     "text": "empty, no people"
+    },
+    {
+     "start": 1797181247.7482462,
+     "end": 1797181257.8382287,
+     "text": "empty, no people"
+    },
+    {
+     "start": 1797181259.7892268,
+     "end": 1797181270.7152221,
+     "text": "empty, no people"
+    },
+    {
+     "start": 1797181271.7512224,
+     "end": 1797181281.7692182,
+     "text": "empty, no people"
+    }
+   ]
+  },
+  {
+   "name": "sales 1",
+   "path": "kavach-site2/ch3",
+   "sessions": [],
+   "health": [
+    {
+     "at": "2026-12-13T12:22:10.768Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T12:24:13.850Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T12:52:29.497Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T13:01:29.121Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T13:31:12.803Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T14:01:28.091Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T14:31:14.897Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T15:01:29.392Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T15:31:13.887Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T16:01:34.546Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T16:31:16.143Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T17:01:30.611Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T17:31:18.063Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    },
+    {
+     "at": "2026-12-13T18:01:30.661Z",
+     "status": "healthy",
+     "video": true,
+     "note": null
+    }
+   ],
+   "records": []
+  }
+ ],
+ "alerts": [
+  {
+   "camera": "ws reception",
+   "rule": "a person is standing at the reception desk",
+   "startTime": "2026-12-13T12:43:33.410Z",
+   "confidence": 0.97,
+   "review": "correct",
+   "reason": "The scene explicitly says one man is standing behind the reception desk, which matches the alert condition that a person is standing at the reception desk."
+  },
+  {
+   "camera": "ws reception",
+   "rule": "give me a alert when u see any feamale",
+   "startTime": "2026-12-13T12:59:55.249Z",
+   "confidence": 0.99,
+   "review": "correct",
+   "reason": "The scene clearly includes multiple females, and the alert context says to trigger when any female is seen."
+  }
+ ]
+}

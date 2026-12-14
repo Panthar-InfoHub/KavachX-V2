@@ -1,5 +1,6 @@
 // Turning a camera's AI on and off, with the safety checks from the plan.
 // Used by the Cameras page (Phase 6) and the health check (Phase 7). Server-side only.
+import { cacheLife, cacheTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import * as vdb from "@/lib/videodb";
 import { checkVideoLive } from "@/lib/vm-status";
@@ -15,6 +16,8 @@ export const START_WAIT_MS = 2 * 60_000;
 /** Refuse to switch on below this credit. Warn below LOW_CREDIT_USD. */
 export const MIN_CREDIT_USD = 0.5;
 export const LOW_CREDIT_USD = 3;
+/** Gap between the two VM reads that prove video bytes are growing (Switch On and Check now). */
+export const VIDEO_CHECK_GAP_MS = 3_000;
 
 export type Result = { ok: true; message?: string } | { ok: false; error: string };
 
@@ -27,17 +30,33 @@ export async function creditBalance(): Promise<number | null> {
   }
 }
 
+/** Cache tag for the credit shown on the Cameras page (the ↻ button clears it). */
+export const CREDIT_TAG = "ai-credit";
+
+/**
+ * Credit for display: remembered for about 1 minute so page loads and button clicks don't wait
+ * ~0.8 s for the AI service each time. switchOn still checks the live balance.
+ */
+export async function cachedCreditBalance(): Promise<number | null> {
+  "use cache";
+  cacheLife({ stale: 60, revalidate: 60, expire: 120 });
+  cacheTag(CREDIT_TAG);
+  return creditBalance();
+}
+
 /** On flow: credit check → video live check → start VideoDB → state "starting". */
 export async function switchOn(cameraId: string): Promise<Result> {
   const cam = await prisma.camera.findUniqueOrThrow({ where: { id: cameraId } });
   if (cam.aiState === "on" || cam.aiState === "starting") return { ok: true };
 
-  const credit = await creditBalance();
+  // Both checks at the same time (they don't depend on each other).
+  const [credit, video] = await Promise.all([
+    creditBalance(),
+    checkVideoLive(cam.mediamtxPath, VIDEO_CHECK_GAP_MS),
+  ]);
   if (credit !== null && credit < MIN_CREDIT_USD) {
-    return { ok: false, error: `VideoDB credit too low ($${credit.toFixed(2)}). Top up first.` };
+    return { ok: false, error: `AI credit too low ($${credit.toFixed(2)}). Top up first.` };
   }
-
-  const video = await checkVideoLive(cam.mediamtxPath, 4_000);
   if (!video.live) {
     return { ok: false, error: video.note ?? "Camera video is not live" };
   }
@@ -48,12 +67,12 @@ export async function switchOn(cameraId: string): Promise<Result> {
   } catch (e) {
     // Reusing the old stream failed → start a brand-new one.
     if (!cam.videodbStreamId) {
-      return { ok: false, error: `VideoDB: ${(e as Error).message}` };
+      return { ok: false, error: `Kavach AI: ${(e as Error).message}` };
     }
     try {
       ids = await connectFresh(cam);
     } catch (e2) {
-      return { ok: false, error: `VideoDB: ${(e2 as Error).message}` };
+      return { ok: false, error: `Kavach AI: ${(e2 as Error).message}` };
     }
   }
 
@@ -198,7 +217,7 @@ export async function switchOff(cameraId: string, errorMsg?: string, reason?: st
   });
 
   if (stopError) {
-    return { ok: false, error: `Marked off, but VideoDB stop failed: ${stopError}. Check VideoDB.` };
+    return { ok: false, error: `Marked off, but Kavach AI did not confirm the stop (${stopError}). Try again.` };
   }
   return { ok: true };
 }

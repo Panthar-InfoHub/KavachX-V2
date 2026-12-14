@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { Loader2 } from "lucide-react";
+import { ErrorNote } from "../ui";
 import { turnOnAction, turnOffAction, checkStartingAction } from "./actions";
 
 type AiState = "off" | "starting" | "on" | "error";
@@ -70,59 +72,63 @@ export function CameraControls(props: {
   const cost = (elapsedMs / 3_600_000) * COST_PER_HOUR;
   const shownError = error ?? (aiState === "error" ? props.aiError : null);
 
+  const busy = pending || aiState === "starting";
+
   return (
-    <div className="mt-4 border-t border-white/5 pt-4">
-      <div className="flex items-center justify-between gap-3">
-        <div className="text-sm">
+    <div className="mt-6 border-t border-line pt-4">
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0 text-sm">
           {running ? (
-            <div className="flex gap-4">
-              <span>
-                <span className="text-slate-500">Running </span>
-                <span className="font-mono text-slate-200">{formatDuration(elapsedMs)}</span>
-              </span>
-              <span>
-                <span className="text-slate-500">Cost ≈ </span>
-                <span className="font-mono text-slate-200">${cost.toFixed(2)}</span>
-              </span>
-            </div>
+            <dl className="flex gap-6">
+              <div>
+                <dt className="text-xs text-subtle">Running</dt>
+                <dd className="text-fg tabular">{formatDuration(elapsedMs)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-subtle">Cost so far</dt>
+                <dd className="text-fg tabular">${cost.toFixed(2)}</dd>
+              </div>
+            </dl>
           ) : (
-            <span className="text-slate-500">AI is off — no cost</span>
+            <p className="text-subtle">AI is off — no cost</p>
           )}
         </div>
 
-        <button
-          type="button"
-          role="switch"
-          aria-checked={shownOn}
-          aria-label={shownOn ? "Turn AI off" : "Turn AI on"}
-          onClick={toggle}
-          disabled={pending}
-          className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:cursor-wait disabled:opacity-60 ${
-            shownOn ? "bg-emerald-500" : "bg-slate-600"
-          }`}
-        >
-          <span
-            className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
-              shownOn ? "translate-x-6" : "translate-x-1"
+        {/* The camera's primary control. */}
+        <div className="flex shrink-0 items-center gap-3">
+          <span aria-hidden className="text-sm font-medium text-fg">AI</span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={shownOn}
+            aria-label={shownOn ? "Turn AI off" : "Turn AI on"}
+            onClick={toggle}
+            disabled={pending}
+            className={`relative inline-flex h-6 w-12 items-center rounded-full border transition-colors focus-visible:outline-offset-4 disabled:cursor-wait disabled:opacity-60 ${
+              shownOn
+                ? "border-accent bg-accent hover:bg-accent-hover"
+                : "border-line-strong bg-sunken hover:border-subtle"
             }`}
-          />
-        </button>
+          >
+            <span
+              className={`inline-block h-4 w-4 rounded-full shadow-card transition-transform ${
+                shownOn ? "translate-x-6 bg-on-accent" : "translate-x-1 bg-subtle"
+              }`}
+            />
+          </button>
+        </div>
       </div>
 
-      {(pending || aiState === "starting" || message) && !shownError && (
-        <p
-          className={`mt-3 flex items-center gap-2 text-xs ${
-            !pending && aiState === "on" ? "text-emerald-300" : "text-amber-300"
-          }`}
-        >
-          {(pending || aiState === "starting") && (
-            <span className="h-3 w-3 animate-spin rounded-full border-2 border-amber-300 border-t-transparent" />
-          )}
+      {(busy || message) && !shownError && (
+        <p role="status" className={`mt-4 flex items-center gap-2 text-xs ${!busy && aiState === "on" ? "text-success" : "text-muted"}`}>
+          {busy && <Loader2 size={12} aria-hidden className="shrink-0 animate-spin" />}
           {message ?? (aiState === "starting" ? "Starting… waiting for the first AI description (up to 2 min)" : "")}
         </p>
       )}
       {shownError && (
-        <p className="mt-3 rounded-md bg-red-500/10 px-3 py-2 text-xs text-red-300">{shownError}</p>
+        <div className="mt-4">
+          <ErrorNote>{shownError}</ErrorNote>
+        </div>
       )}
     </div>
   );

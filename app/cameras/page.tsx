@@ -1,51 +1,33 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { Video } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { latestDescription } from "@/lib/videodb";
-import { creditBalance, LOW_CREDIT_USD, MAX_ON_MINUTES } from "@/lib/camera-ai";
+import { cachedCreditBalance, LOW_CREDIT_USD, MAX_ON_MINUTES } from "@/lib/camera-ai";
+import { card, dot, EmptyState, PageHeader, Shimmer, tag } from "../ui";
 import { CameraControls } from "./camera-controls";
+import { RefreshCreditButton } from "./refresh-credit-button";
 import { HealthRow } from "./health-row";
 
 export const metadata = { title: "Cameras · Kavach X" };
-// The On switch checks the VM and starts VideoDB — allow up to 60 s.
+// The On switch checks the VM and starts the AI — allow up to 60 s.
 export const maxDuration = 60;
 
 export default function CamerasPage() {
   return (
     <div>
-      <div className="mb-8">
-        <h1 className="text-2xl font-semibold tracking-tight text-white">Cameras</h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Switch each camera&apos;s AI on only when you need it. It costs about $1 per camera per
-          hour and switches off automatically after {formatLimit(MAX_ON_MINUTES)}.
-        </p>
-      </div>
-      <Suspense fallback={null}>
-        <CreditBanner />
-      </Suspense>
-      <Suspense fallback={<LoadingCards />}>
+      <PageHeader
+        title="Cameras"
+        intro={
+          <>
+            Switch a camera&apos;s AI on only when you need it. It costs about $1 per camera per hour and
+            switches off automatically after {formatLimit(MAX_ON_MINUTES)}.
+          </>
+        }
+      />
+      <Suspense fallback={<LoadingCameras />}>
         <CameraList />
       </Suspense>
-    </div>
-  );
-}
-
-async function CreditBanner() {
-  await connection();
-  const credit = await creditBalance();
-  if (credit === null) return null;
-  const low = credit < LOW_CREDIT_USD;
-  return (
-    <div
-      className={`mb-6 rounded-xl border px-5 py-3 text-sm ${
-        low
-          ? "border-amber-500/30 bg-amber-500/10 text-amber-200"
-          : "border-white/10 bg-white/[0.03] text-slate-400"
-      }`}
-    >
-      VideoDB credit: <span className="font-semibold text-white">${credit.toFixed(2)}</span>
-      {low && " — running low. Top up before switching cameras on for long."}
-      {!low && ` · about ${Math.floor(credit)} camera-hours left`}
     </div>
   );
 }
@@ -60,90 +42,77 @@ async function CameraList() {
     },
   });
 
-  if (cameras.length === 0) {
-    return (
-      <div className="rounded-xl border border-dashed border-white/10 p-10 text-center text-slate-400">
-        No cameras yet.
-      </div>
-    );
-  }
-
-  // Latest AI description for cameras that are on.
-  const latest = new Map<string, { text: string; at: Date } | null>();
-  await Promise.all(
-    cameras
-      .filter((c) => c.aiState === "on" && c.videodbStreamId && c.videodbDescriptionId)
-      .map(async (c) => {
-        const d = await latestDescription(c.videodbStreamId!, c.videodbDescriptionId!, 120).catch(
-          () => null
-        );
-        latest.set(c.id, d ? { text: d.text, at: new Date(d.end * 1000) } : null);
-      })
-  );
-
   const onCount = cameras.filter((c) => c.aiState === "on" || c.aiState === "starting").length;
   const sites = new Set(cameras.map((c) => c.site)).size;
 
   return (
     <>
-      <div className="mb-6 grid grid-cols-3 gap-4">
-        <Stat label="Cameras" value={cameras.length} />
-        <Stat label="Sites" value={sites} />
-        <Stat label="AI on now" value={onCount} highlight={onCount > 0} />
-      </div>
+      {/* One summary strip: credit first (it decides whether you can switch on), then counts. */}
+      <section aria-label="Summary" className={`${card} mb-8 grid grid-cols-2 sm:grid-cols-4`}>
+        <div className="col-span-2 border-b border-line p-4 sm:col-span-1 sm:border-b-0 sm:border-r">
+          <Suspense fallback={<SummaryItem label="AI credit" value="…" />}>
+            <CreditItem />
+          </Suspense>
+        </div>
+        <div className="border-r border-line p-4">
+          <SummaryItem label="Cameras" value={String(cameras.length)} />
+        </div>
+        <div className="p-4 sm:border-r sm:border-line">
+          <SummaryItem label="Sites" value={String(sites)} />
+        </div>
+        <div className="col-span-2 border-t border-line p-4 sm:col-span-1 sm:border-t-0">
+          <SummaryItem
+            label="AI on now"
+            value={String(onCount)}
+            hint={onCount > 0 ? "Using credit" : "No cost right now"}
+          />
+        </div>
+      </section>
 
-      <ul className="grid gap-5 md:grid-cols-2">
-        {cameras.map((cam) => {
-          const desc = latest.get(cam.id);
-          return (
-            <li
-              key={cam.id}
-              className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.03] transition-colors hover:border-white/20"
-            >
-              {/* Video area: latest AI description while on */}
-              <div className="relative flex aspect-video items-center justify-center bg-gradient-to-br from-slate-800/60 to-slate-900 p-6">
-                {cam.aiState === "on" && desc ? (
-                  <div className="text-center">
-                    <p className="text-sm leading-relaxed text-slate-200">&ldquo;{desc.text}&rdquo;</p>
-                    <p className="mt-2 text-xs text-slate-500">
-                      AI description ·{" "}
-                      {desc.at.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })}
-                    </p>
-                  </div>
+      {cameras.length === 0 ? (
+        <EmptyState title="No cameras yet">Cameras appear here once they are added to the database.</EmptyState>
+      ) : (
+        <ul className="grid gap-6 md:grid-cols-2">
+          {cameras.map((cam) => (
+            <li key={cam.id} className={`${card} flex flex-col overflow-hidden`}>
+              {/* What the camera sees, as told by the AI */}
+              <div className="relative flex aspect-video flex-col justify-end bg-sunken p-4 sm:p-6">
+                <span className={`${tag.neutral} absolute left-4 top-4 bg-surface tabular`}>CH {cam.channel}</span>
+                {cam.aiState === "on" && cam.videodbStreamId && cam.videodbDescriptionId ? (
+                  // Loads on its own, so the cards show without waiting for the AI service.
+                  <Suspense fallback={<Placeholder text="Waiting for the next AI description…" />}>
+                    <LatestDescription streamId={cam.videodbStreamId} descriptionId={cam.videodbDescriptionId} />
+                  </Suspense>
                 ) : (
-                  <div className="flex flex-col items-center gap-2 text-slate-500">
-                    <CameraIcon />
-                    <span className="text-xs">
-                      {cam.aiState === "on"
+                  <Placeholder
+                    text={
+                      cam.aiState === "on"
                         ? "Waiting for the next AI description…"
                         : cam.aiState === "starting"
-                          ? "Starting AI…"
-                          : "Switch AI on to see what the camera sees"}
-                    </span>
-                  </div>
+                          ? "Starting the AI…"
+                          : "Switch the AI on to see what this camera sees."
+                    }
+                  />
                 )}
-                <span className="absolute left-3 top-3 rounded bg-black/50 px-2 py-0.5 font-mono text-[11px] text-slate-300">
-                  CH {cam.channel}
-                </span>
               </div>
 
-              <div className="p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-lg font-medium capitalize text-white">{cam.name}</h2>
-                    <p className="mt-0.5 text-sm text-slate-400">{cam.site}</p>
+              <div className="flex flex-1 flex-col p-4 sm:p-6">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <h2 className="text-lg capitalize text-fg">{cam.name}</h2>
+                    <p className="mt-1 text-sm text-subtle">{cam.site}</p>
                   </div>
-                  <AiBadge state={cam.aiState} />
+                  <AiTag state={cam.aiState} />
                 </div>
 
-                <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                  <div>
-                    <dt className="text-xs text-slate-500">Video path</dt>
-                    <dd className="mt-0.5 font-mono text-xs text-slate-300">{cam.mediamtxPath}</dd>
+                <dl className="mt-6 grid grid-cols-2 gap-4">
+                  <div className="min-w-0">
+                    <dt className="text-xs text-subtle">Video path</dt>
+                    <dd className="mt-1 truncate text-sm text-muted">{cam.mediamtxPath}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-slate-500">AI last on</dt>
-                    <dd className="mt-0.5 text-xs text-slate-300">
+                    <dt className="text-xs text-subtle">AI last on</dt>
+                    <dd className="mt-1 text-sm text-muted tabular">
                       {cam.lastOnAt
                         ? cam.lastOnAt.toLocaleString("en-IN", {
                             timeZone: "Asia/Kolkata",
@@ -162,18 +131,77 @@ async function CameraList() {
                   note={cam.healthChecks[0]?.note ?? null}
                 />
 
-                <CameraControls
-                  cameraId={cam.id}
-                  aiState={cam.aiState}
-                  aiError={cam.aiError}
-                  onAt={cam.streamSessions[0]?.onAt.toISOString() ?? null}
-                />
+                <div className="mt-auto">
+                  <CameraControls
+                    cameraId={cam.id}
+                    aiState={cam.aiState}
+                    aiError={cam.aiError}
+                    onAt={cam.streamSessions[0]?.onAt.toISOString() ?? null}
+                  />
+                </div>
               </div>
             </li>
-          );
-        })}
-      </ul>
+          ))}
+        </ul>
+      )}
     </>
+  );
+}
+
+async function CreditItem() {
+  const credit = await cachedCreditBalance(); // remembered ~1 min; the refresh button fetches it fresh
+  if (credit === null) {
+    return <SummaryItem label="AI credit" value="—" hint="Could not read the balance" action={<RefreshCreditButton />} />;
+  }
+  const low = credit < LOW_CREDIT_USD;
+  return (
+    <SummaryItem
+      label="AI credit"
+      value={`$${credit.toFixed(2)}`}
+      hint={
+        low ? (
+          <span className="text-warning">Running low — top up before long sessions</span>
+        ) : (
+          `About ${Math.floor(credit)} camera-hours left`
+        )
+      }
+      action={<RefreshCreditButton />}
+    />
+  );
+}
+
+function SummaryItem(props: { label: string; value: string; hint?: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-2">
+      <div className="min-w-0">
+        <p className="text-xs text-subtle">{props.label}</p>
+        <p className="mt-1 font-display text-xl text-fg tabular">{props.value}</p>
+        {props.hint && <p className="mt-1 text-xs text-subtle">{props.hint}</p>}
+      </div>
+      {props.action}
+    </div>
+  );
+}
+
+async function LatestDescription({ streamId, descriptionId }: { streamId: string; descriptionId: string }) {
+  const d = await latestDescription(streamId, descriptionId, 120).catch(() => null);
+  if (!d) return <Placeholder text="Waiting for the next AI description…" />;
+  return (
+    <figure>
+      <blockquote className="text-base text-fg">{d.text}</blockquote>
+      <figcaption className="mt-2 text-xs text-subtle tabular">
+        AI description · {new Date(d.end * 1000).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })}
+      </figcaption>
+    </figure>
+  );
+}
+
+function Placeholder({ text }: { text: string }) {
+  return (
+    <div className="flex items-center gap-2 text-subtle">
+      <Video size={16} aria-hidden />
+      <span className="text-sm">{text}</span>
+    </div>
   );
 }
 
@@ -183,48 +211,31 @@ function formatLimit(minutes: number) {
   return `${Number.isInteger(h) ? h : h.toFixed(1)} hour${h === 1 ? "" : "s"}`;
 }
 
-function Stat({ label, value, highlight = false }: { label: string; value: number; highlight?: boolean }) {
-  return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.03] px-5 py-4">
-      <div className="text-xs uppercase tracking-wide text-slate-500">{label}</div>
-      <div className={`mt-1 text-2xl font-semibold ${highlight ? "text-emerald-400" : "text-white"}`}>
-        {value}
-      </div>
-    </div>
-  );
-}
-
-const badge = {
-  on: { text: "AI on", box: "bg-emerald-500/15 text-emerald-300", dot: "bg-emerald-400" },
-  starting: { text: "Starting", box: "bg-amber-500/15 text-amber-300", dot: "bg-amber-400 animate-pulse" },
-  error: { text: "Error", box: "bg-red-500/15 text-red-300", dot: "bg-red-400" },
-  off: { text: "AI off", box: "bg-white/5 text-slate-400", dot: "bg-slate-500" },
+const aiLook = {
+  on: { text: "AI on", tag: tag.success, dot: dot.success },
+  starting: { text: "Starting", tag: tag.warning, dot: `${dot.warning} animate-pulse` },
+  error: { text: "Error", tag: tag.danger, dot: dot.danger },
+  off: { text: "AI off", tag: tag.neutral, dot: dot.neutral },
 } as const;
 
-function AiBadge({ state }: { state: keyof typeof badge }) {
-  const b = badge[state];
+function AiTag({ state }: { state: keyof typeof aiLook }) {
+  const l = aiLook[state];
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${b.box}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${b.dot}`} />
-      {b.text}
+    <span className={`${l.tag} shrink-0`}>
+      <span aria-hidden className={`h-2 w-2 rounded-full ${l.dot}`} />
+      {l.text}
     </span>
   );
 }
 
-function CameraIcon() {
+function LoadingCameras() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="h-8 w-8">
-      <path d="M15 10l4.5-2.5v9L15 14M4 7h11v10H4z" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function LoadingCards() {
-  return (
-    <div className="grid gap-5 md:grid-cols-2">
-      {[0, 1].map((i) => (
-        <div key={i} className="h-80 animate-pulse rounded-xl border border-white/10 bg-white/[0.03]" />
-      ))}
+    <div aria-busy="true">
+      <Shimmer className="mb-8 h-24" />
+      <div className="grid gap-6 md:grid-cols-2">
+        <Shimmer className="h-96" />
+        <Shimmer className="h-96" />
+      </div>
     </div>
   );
 }

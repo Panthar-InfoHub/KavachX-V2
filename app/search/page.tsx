@@ -1,12 +1,256 @@
-import { ComingSoon } from "../coming-soon";
+import { Suspense } from "react";
+import Link from "next/link";
+import Form from "next/form";
+import { cacheLife } from "next/cache";
+import { ChevronLeft, ChevronRight, Loader2, Play, Search as SearchIcon } from "lucide-react";
+import { button, card, EmptyState, ErrorNote, field, label, PageHeader, Shimmer, tag } from "../ui";
+import { SearchButton } from "./search-button";
+import { connection } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { runSearch } from "@/lib/search";
 
 export const metadata = { title: "Search · Kavach X" };
+export const maxDuration = 30;
 
-export default function SearchPage() {
+const PAGE_SIZE = 10;
+
+const examples = [
+  "person standing at the reception desk",
+  "someone walking up the stairs",
+  "more than three people at the desk",
+  "woman working with papers",
+  "man in a yellow sweater",
+  "reception is empty",
+];
+
+type Search = { q?: string; camera?: string; date?: string; from?: string; to?: string; page?: string };
+
+export default function SearchPage(props: PageProps<"/search">) {
   return (
-    <ComingSoon
-      title="Search"
-      text="Ask a question in plain English and find matching moments in past footage."
-    />
+    <div>
+      <PageHeader
+        title="Search"
+        intro={
+          <>
+            Ask in plain English to find past moments. Search reads the AI descriptions, so it covers the
+            times a camera&apos;s AI was on — and works even while cameras are off.
+          </>
+        }
+      />
+      <Suspense fallback={<Shimmer className="h-48" />}>
+        <SearchContent searchParams={props.searchParams} />
+      </Suspense>
+    </div>
   );
+}
+
+async function SearchContent({ searchParams }: { searchParams: PageProps<"/search">["searchParams"] }) {
+  await connection();
+  const sp = (await searchParams) as Search;
+  const q = (sp.q ?? "").trim();
+  const cameras = await prisma.camera.findMany({ select: { id: true, name: true }, orderBy: { channel: "asc" } });
+
+  return (
+    <>
+      {/* GET form: the search lives in the address, so results can be shared or reloaded.
+          next/form moves to the results without reloading the whole site. */}
+      <Form key={JSON.stringify(sp)} action="/search" role="search" className={`${card} p-4 sm:p-6`}>
+        <label htmlFor="q" className="sr-only">
+          What are you looking for?
+        </label>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="relative flex-1">
+            <SearchIcon size={16} aria-hidden className="pointer-events-none absolute left-3 top-3 text-subtle" />
+            <input
+              id="q"
+              name="q"
+              defaultValue={q}
+              placeholder="e.g. person standing at the reception desk"
+              className={`${field} pl-8`}
+              autoFocus
+            />
+          </div>
+          <SearchButton />
+        </div>
+
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <label htmlFor="camera" className={label}>Camera</label>
+            <select id="camera" name="camera" defaultValue={sp.camera ?? ""} className={`${field} capitalize`}>
+              <option value="">All cameras</option>
+              {cameras.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="date" className={label}>Date (IST)</label>
+            <input id="date" type="date" name="date" defaultValue={sp.date ?? ""} className={field} />
+          </div>
+          <div>
+            <label htmlFor="from" className={label}>From</label>
+            <input id="from" type="time" name="from" defaultValue={sp.from ?? ""} className={field} />
+          </div>
+          <div>
+            <label htmlFor="to" className={label}>To</label>
+            <input id="to" type="time" name="to" defaultValue={sp.to ?? ""} className={field} />
+          </div>
+        </div>
+
+        <div className="mt-6 border-t border-line pt-4">
+          <p className="mb-2 text-xs text-subtle">Try an example</p>
+          <ul className="flex flex-wrap gap-2">
+            {examples.map((ex) => (
+              <li key={ex}>
+                <Link
+                  href={`/search?q=${encodeURIComponent(ex)}`}
+                  className="inline-flex h-8 items-center rounded-full border border-line px-3 text-xs text-muted transition-colors hover:border-line-strong hover:text-fg"
+                >
+                  {ex}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </Form>
+
+      {q ? (
+        <Suspense
+          key={JSON.stringify({ ...sp, page: undefined })}
+          fallback={
+            <div aria-busy="true" className="mt-8 space-y-3">
+              <p role="status" className="flex items-center gap-2 text-sm text-muted">
+                <Loader2 size={16} aria-hidden className="animate-spin" /> Searching…
+              </p>
+              <Shimmer className="h-24" />
+              <Shimmer className="h-24" />
+            </div>
+          }
+        >
+          <Results sp={sp} q={q} />
+        </Suspense>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The same search is remembered for 1 minute, so Next/Previous page and going back
+ * don't ask the AI service again (~2 s each time).
+ */
+async function cachedSearch(q: string, cameraId: string | null, fromIso: string | null, toIso: string | null) {
+  "use cache";
+  cacheLife({ stale: 60, revalidate: 60, expire: 120 });
+  return runSearch({
+    q,
+    cameraId: cameraId ?? undefined,
+    from: fromIso ? new Date(fromIso) : undefined,
+    to: toIso ? new Date(toIso) : undefined,
+  });
+}
+
+async function Results({ sp, q }: { sp: Search; q: string }) {
+  const { from, to } = timeRange(sp.date, sp.from, sp.to);
+
+  let hits;
+  try {
+    hits = await cachedSearch(q, sp.camera || null, from?.toISOString() ?? null, to?.toISOString() ?? null);
+  } catch (e) {
+    return (
+      <div className="mt-8">
+        <ErrorNote>Search failed: {(e as Error).message}</ErrorNote>
+      </div>
+    );
+  }
+
+  const page = Math.max(1, Number(sp.page) || 1);
+  const pages = Math.max(1, Math.ceil(hits.length / PAGE_SIZE));
+  const shown = hits.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  const pageLink = (n: number) => {
+    const params = new URLSearchParams(
+      Object.entries({ ...sp, page: String(n) }).filter(([, v]) => v) as [string, string][]
+    );
+    return `/search?${params.toString()}`;
+  };
+
+  if (hits.length === 0) {
+    return (
+      <div className="mt-8">
+        <EmptyState title="No matching moments">Try other words, or widen the time range.</EmptyState>
+      </div>
+    );
+  }
+
+  return (
+    <section aria-label="Results" className="mt-8">
+      <p className="mb-4 text-xs text-subtle">
+        {hits.length} matching moment{hits.length === 1 ? "" : "s"} · best match first
+      </p>
+      <ol className="space-y-3">
+        {shown.map((h, i) => (
+          <li key={`${h.streamId}-${h.start}`} className={`${card} flex flex-col gap-4 p-4 sm:flex-row sm:items-start`}>
+            <span className="hidden w-6 shrink-0 pt-1 text-right text-xs text-subtle tabular sm:block">
+              {(page - 1) * PAGE_SIZE + i + 1}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-subtle">
+                <span className="font-medium capitalize text-fg">{h.cameraName}</span>
+                <span aria-hidden>·</span>
+                <span className="tabular">
+                  {new Date(h.start * 1000).toLocaleString("en-IN", {
+                    timeZone: "Asia/Kolkata",
+                    dateStyle: "medium",
+                    timeStyle: "medium",
+                  })}
+                </span>
+                {h.score != null && <span className={tag.neutral}>{Math.round(h.score * 100)}% match</span>}
+              </p>
+              <p className="mt-2 text-sm text-muted">{h.text}</p>
+            </div>
+            <Link
+              href={`/clip?stream=${h.streamId}&start=${Math.floor(h.start)}&end=${Math.ceil(h.end)}`}
+              className={`${button.small} shrink-0 self-start`}
+            >
+              <Play size={12} aria-hidden /> Play clip
+            </Link>
+          </li>
+        ))}
+      </ol>
+
+      {pages > 1 && (
+        <nav aria-label="Pages" className="mt-6 flex items-center justify-between gap-2">
+          {page > 1 ? (
+            <Link href={pageLink(page - 1)} className={button.small}>
+              <ChevronLeft size={16} aria-hidden /> Previous
+            </Link>
+          ) : (
+            <span />
+          )}
+          <span className="text-xs text-subtle tabular">
+            Page {page} of {pages}
+          </span>
+          {page < pages ? (
+            <Link href={pageLink(page + 1)} className={button.small}>
+              Next <ChevronRight size={16} aria-hidden />
+            </Link>
+          ) : (
+            <span />
+          )}
+        </nav>
+      )}
+    </section>
+  );
+}
+
+/** Date + times typed in IST → a time window. No date = any day. */
+function timeRange(date?: string, from?: string, to?: string) {
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { from: null, to: null };
+  const t = (v: string | undefined, fallback: string) => (v && /^\d{2}:\d{2}$/.test(v) ? v : fallback);
+  return {
+    from: new Date(`${date}T${t(from, "00:00")}:00+05:30`),
+    to: new Date(`${date}T${t(to, "23:59")}:59+05:30`),
+  };
 }

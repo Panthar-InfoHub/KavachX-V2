@@ -64,7 +64,8 @@ export async function POST(request: NextRequest) {
       endTime: end,
       confidence: typeof body.confidence === "number" ? body.confidence : null,
       reason: body.explanation?.slice(0, 1000) ?? body.label ?? "Rule matched",
-      clipUrl: body.player_url ?? body.stream_url ?? null,
+      // The direct video link: our own /clip page plays it (older alerts saved a player link instead).
+      clipUrl: body.stream_url ?? body.player_url ?? null,
     },
   });
 

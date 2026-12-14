@@ -3,6 +3,8 @@
 generator client {
   provider = "prisma-client"
   output   = "../lib/generated/prisma"
+  // Lets a query load a record and its related rows in ONE database trip (relationLoadStrategy: "join").
+  previewFeatures = ["relationJoins"]
 }
 
 datasource db {
