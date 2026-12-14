@@ -4,7 +4,7 @@
 export function describePrompt(cameraInstructions: string): string {
   return [
     cameraInstructions,
-    "Write one or two short, factual sentences.",
+    "Write two or three short, factual sentences.",
     "Count the people you can clearly see.",
     "Never describe something you are not sure about.",
   ].join(" ");
