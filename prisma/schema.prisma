@@ -35,6 +35,19 @@ enum AiState {
   error
 }
 
+/// Which AI watches a camera. VIDEODB = classic (VideoDB live streams); WATCHER = our own watcher on the VM.
+enum AiEngine {
+  VIDEODB
+  WATCHER
+}
+
+/// A camera's engine choice: FOLLOW = use the master switch (Setting "aiEngine").
+enum CameraEngine {
+  FOLLOW
+  VIDEODB
+  WATCHER
+}
+
 enum HealthStatus {
   healthy
   warning
@@ -42,27 +55,33 @@ enum HealthStatus {
 }
 
 model Camera {
-  id                   String    @id @default(cuid())
+  id                   String       @id @default(cuid())
   name                 String
   site                 String
   channel              Int
-  mediamtxPath         String    @unique
+  mediamtxPath         String       @unique
   videodbStreamId      String?
   videodbDescriptionId String?
   aiInstructions       String
-  isOn                 Boolean   @default(false)
+  isOn                 Boolean      @default(false)
   lastOnAt             DateTime?
-  aiState              AiState   @default(off)
+  aiState              AiState      @default(off)
   aiError              String?
   startingSince        DateTime?
-  freshRetried         Boolean   @default(false)
-  createdAt            DateTime  @default(now())
-  updatedAt            DateTime  @updatedAt
+  freshRetried         Boolean      @default(false)
+  /// Per-camera override of the master engine switch (FOLLOW = use the master).
+  aiEngine             CameraEngine @default(FOLLOW)
+  /// Last heartbeat from the watcher that covered this camera.
+  watcherLastSeenAt    DateTime?
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
 
   rules          Rule[]
   alerts         Alert[]
   healthChecks   HealthCheck[]
   streamSessions StreamSession[]
+  descriptions   Description[]
+  aiUsage        AiUsage[]
 }
 
 model Rule {
@@ -101,6 +120,8 @@ model Alert {
   storedClipId String?
   storedClip   StoredClip? @relation(fields: [storedClipId], references: [id], onDelete: SetNull)
   review       AlertReview @default(unreviewed)
+  /// Which engine raised it (SYSTEM alerts: VIDEODB, the default).
+  source       AiEngine    @default(VIDEODB)
   receivedAt   DateTime    @default(now())
 
   @@index([receivedAt])
@@ -140,21 +161,71 @@ model StreamSession {
 enum ClipSource {
   alert
   search
+  watcher
 }
 
-/// A clip saved as an MP4 in Cloudflare R2 (bucket R2_BUCKET, public at R2_PUBLIC_URL). Kept forever.
+/// A clip saved as an MP4 in Cloudflare R2 (bucket R2_BUCKET, public at R2_PUBLIC_URL).
+/// VideoDB-era clips are kept forever; watcher clips (key watcher/…) expire after 30 days (R2 lifecycle rule).
 model StoredClip {
   id        String     @id @default(cuid())
   /// File name in the bucket, e.g. alerts/<alertId>.mp4 or search/<streamId>/<start>-<end>.mp4
   key       String     @unique
   /// Which AI stream and time window (unix seconds) the clip shows — one saved file per window.
+  /// Watcher clips use "watcher:<cameraId>".
   streamId  String
   startS    Int
   endS      Int
   bytes     Int
   source    ClipSource
+  /// When the file is deleted from R2 (null = kept forever).
+  expiresAt DateTime?
   createdAt DateTime   @default(now())
   alerts    Alert[]
 
   @@unique([streamId, startS, endS])
+}
+
+/// Key/value app settings. Row "aiEngine" = master engine switch (VIDEODB | WATCHER; missing = VIDEODB).
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+/// One watcher AI result for one picture (used by search). Times are UTC.
+model Description {
+  id          String   @id @default(cuid())
+  cameraId    String
+  camera      Camera   @relation(fields: [cameraId], references: [id], onDelete: Cascade)
+  capturedAt  DateTime
+  text        String
+  peopleCount Int?
+  objects     String[]
+  colours     String[]
+  isNight     Boolean  @default(false)
+  /// AI model id that wrote it.
+  model       String
+  /// [{ ruleId, reason }] for rules the AI said match this picture.
+  ruleHits    Json?
+  createdAt   DateTime @default(now())
+
+  @@index([cameraId, capturedAt])
+}
+
+/// Watcher AI usage per camera per day (IST day). Updated by the heartbeat with increments.
+model AiUsage {
+  id            String   @id @default(cuid())
+  cameraId      String
+  camera        Camera   @relation(fields: [cameraId], references: [id], onDelete: Cascade)
+  /// The IST calendar day.
+  date          DateTime @db.Date
+  framesSeen    Int      @default(0)
+  framesSkipped Int      @default(0)
+  aiCalls       Int      @default(0)
+  inputTokens   Int      @default(0)
+  outputTokens  Int      @default(0)
+  estCostUsd    Float    @default(0)
+  updatedAt     DateTime @updatedAt
+
+  @@unique([cameraId, date])
 }
