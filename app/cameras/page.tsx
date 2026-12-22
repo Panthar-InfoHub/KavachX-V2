@@ -9,6 +9,7 @@ import { CameraControls } from "./camera-controls";
 import { RefreshCreditButton } from "./refresh-credit-button";
 import { HealthRow } from "./health-row";
 import { EngineSelect } from "./engine-select";
+import { AutoRefresh } from "./auto-refresh";
 import { effectiveEngine, getMasterEngine } from "@/lib/engine";
 import { istToday } from "@/lib/worker";
 import type { AiEngine, Camera } from "@/lib/generated/prisma/client";
@@ -54,10 +55,15 @@ async function CameraList() {
   ]);
   const { now, view } = buildView(cameras, master);
   const onCount = view.filter((v) => v.state === "on" || v.state === "starting").length;
+  const classicOn = view.filter((v) => v.engine === "VIDEODB" && (v.state === "on" || v.state === "starting")).length;
+  const newest = cameras
+    .flatMap((c) => c.descriptions)
+    .reduce<{ id: string; capturedAt: Date } | null>((a, d) => (!a || d.capturedAt > a.capturedAt ? d : a), null);
   const sites = new Set(cameras.map((c) => c.site)).size;
 
   return (
     <>
+      <AutoRefresh latestId={newest?.id ?? null} classicOn={classicOn > 0} />
       {/* One summary strip: credit first (it decides whether you can switch on), then counts. */}
       <section aria-label="Summary" className={`${card} mb-8 grid grid-cols-2 sm:grid-cols-4`}>
         <div className="col-span-2 border-b border-line p-4 sm:col-span-1 sm:border-b-0 sm:border-r">
@@ -75,7 +81,7 @@ async function CameraList() {
           <SummaryItem
             label="AI on now"
             value={String(onCount)}
-            hint={onCount > 0 ? "Using credit" : "No cost right now"}
+            hint={classicOn > 0 ? "Using AI credit" : onCount > 0 ? "New engine — cents per hour" : "No cost right now"}
           />
         </div>
       </section>
