@@ -1,5 +1,6 @@
 // Google Gemini (through Vertex AI by default, see settings.aiBackend) as the vision provider. One picture → JSON (sceneSchema). Timeout + 1 retry.
-import { GoogleGenAI, MediaResolution, ThinkingLevel } from "@google/genai";
+import { MediaResolution, ThinkingLevel } from "@google/genai";
+import { googleAi } from "./client.ts";
 import { settings } from "../settings.ts";
 import { SYSTEM_PROMPT, userPrompt } from "./prompt.ts";
 import { sceneJsonSchema, sceneSchema, type DescribeInput, type DescribeResult, type VisionProvider } from "./types.ts";
@@ -18,10 +19,7 @@ const THINKING: Record<string, ThinkingLevel> = {
 
 export class GeminiProvider implements VisionProvider {
   readonly model = settings.aiModel;
-  private readonly ai =
-    settings.aiBackend === "gemini-api"
-      ? new GoogleGenAI({ apiKey: settings.geminiApiKey })
-      : new GoogleGenAI({ vertexai: true, project: settings.googleProject, location: settings.googleLocation });
+  private readonly ai = googleAi;
 
   async describe(input: DescribeInput): Promise<DescribeResult> {
     try {

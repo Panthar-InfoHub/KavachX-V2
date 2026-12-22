@@ -211,7 +211,11 @@ async function Results({ sp, q }: { sp: Search; q: string }) {
               <p className="mt-2 text-sm text-muted">{h.text}</p>
             </div>
             <Link
-              href={`/clip?stream=${h.streamId}&start=${Math.floor(h.start)}&end=${Math.ceil(h.end)}`}
+              href={
+                h.kind === "watcher"
+                  ? `/clip?cam=${h.cameraId}&start=${Math.floor(h.start)}&end=${Math.ceil(h.end)}`
+                  : `/clip?stream=${h.streamId}&start=${Math.floor(h.start)}&end=${Math.ceil(h.end)}`
+              }
               className={`${button.small} shrink-0 self-start`}
             >
               <Play size={12} aria-hidden /> Play clip

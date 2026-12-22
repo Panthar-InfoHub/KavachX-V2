@@ -207,6 +207,8 @@ model Description {
   model       String
   /// [{ ruleId, reason }] for rules the AI said match this picture.
   ruleHits    Json?
+  /// Meaning numbers for search (768, half precision; pgvector). Read/written with raw SQL only.
+  embedding   Unsupported("halfvec(768)")?
   createdAt   DateTime @default(now())
 
   @@index([cameraId, capturedAt])

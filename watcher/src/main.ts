@@ -2,6 +2,7 @@
 //   every 60 s: read /api/worker/config → start/stop camera loops (cameras On with engine WATCHER)
 //   every 15 s: send queued descriptions to the app
 //   every 60 s: heartbeat + AI usage counts
+//   always:     small web endpoint for the app's search (server.ts)
 // Start by hand (VM, watcher folder):  set -a; . /etc/kavach/watcher.env; set +a; node src/main.ts
 import { appApi, type DescriptionOut } from "./app-api.ts";
 import { GeminiProvider } from "./ai/gemini.ts";
@@ -9,6 +10,8 @@ import { CameraWorker } from "./camera.ts";
 import { settings } from "./settings.ts";
 import { usage } from "./usage.ts";
 import { log } from "./log.ts";
+import { embedText, embedTexts } from "./ai/embed.ts";
+import { startServer } from "./server.ts";
 
 const ai = new GeminiProvider();
 const workers = new Map<string, CameraWorker>();
@@ -56,7 +59,17 @@ async function refreshConfig() {
 
 async function flush() {
   if (!queue.length) return;
-  const batch = queue.splice(0, 200);
+  const batch = queue.splice(0, 100);
+  // Meaning numbers for search. If this fails the descriptions are still saved (filled in later).
+  const need = batch.filter((d) => !d.embedding);
+  if (need.length) {
+    try {
+      const vectors = await embedTexts(need.map((d) => embedText(d)));
+      need.forEach((d, i) => (d.embedding = vectors[i]));
+    } catch (e) {
+      log.warn("app", `embedding ${need.length} description(s) failed: ${(e as Error).message.slice(0, 200)}`);
+    }
+  }
   try {
     await appApi.descriptions(batch);
   } catch (e) {
@@ -96,6 +109,7 @@ log.info(
   `starting · app ${settings.appUrl} · model ${ai.model} (${settings.aiMediaResolution} detail, ${settings.aiThinking} thinking) · ` +
     `1 picture / ${settings.frameIntervalS} s${settings.dryRun ? " · DRY RUN" : ""}`
 );
+const server = startServer();
 const timers = [
   every(settings.configEveryS, refreshConfig),
   every(settings.flushEveryS, flush),
@@ -108,6 +122,7 @@ async function shutdown(signal: string) {
   stopping = true;
   log.info("watcher", `${signal}: stopping`);
   timers.forEach(clearInterval);
+  server.close();
   for (const w of workers.values()) w.stop();
   await Promise.race([Promise.all([flush(), heartbeat()]), new Promise((r) => setTimeout(r, 8_000))]);
   process.exit(0);

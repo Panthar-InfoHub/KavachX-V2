@@ -2,14 +2,22 @@
 // Every route needs header  Authorization: Bearer <WORKER_TOKEN>.
 // Database HTTP mode: no $transaction / upsert / nested writes (see lib/prisma.ts).
 import { NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { secretMatches } from "@/lib/secret";
 import { effectiveEngine, getMasterEngine } from "@/lib/engine";
-import type { Prisma } from "@/lib/generated/prisma/client";
+import { Prisma } from "@/lib/generated/prisma/client";
 
 /** Watcher clips are deleted from R2 after this many days (R2 lifecycle rule on watcher/). */
 export const WATCHER_CLIP_DAYS = 30;
+/** Meaning numbers per description (gemini-embedding-2 at 768, stored as halfvec(768)). */
+export const EMBEDDING_DIMS = 768;
+
+/** pgvector text form of a vector: '[0.1,0.2,…]'. */
+export function vectorLiteral(v: number[]): string {
+  return `[${v.map((x) => (Number.isFinite(x) ? x : 0)).join(",")}]`;
+}
 
 // ---------- auth ----------
 
@@ -97,6 +105,8 @@ export const descriptionsBody = z.object({
           .array(z.object({ ruleId: z.string().min(1).max(40), reason: z.string().max(500) }))
           .max(20)
           .optional(),
+        /** Meaning numbers for search (made by the watcher); optional, filled later if missing. */
+        embedding: z.array(z.number()).length(EMBEDDING_DIMS).optional(),
       })
     )
     .min(1)
@@ -109,9 +119,9 @@ export async function saveDescriptions(body: z.infer<typeof descriptionsBody>) {
   const known = new Set(
     (await prisma.camera.findMany({ where: { id: { in: ids } }, select: { id: true } })).map((c) => c.id)
   );
-  const rows = body.descriptions
-    .filter((d) => known.has(d.cameraId))
-    .map((d) => ({
+  const kept = body.descriptions.filter((d) => known.has(d.cameraId)).map((d) => ({ d, id: randomUUID() }));
+  const rows = kept.map(({ d, id }) => ({
+      id,
       cameraId: d.cameraId,
       capturedAt: new Date(d.capturedAt),
       text: d.text,
@@ -123,7 +133,14 @@ export async function saveDescriptions(body: z.infer<typeof descriptionsBody>) {
       ruleHits: d.ruleHits?.length ? (d.ruleHits as Prisma.InputJsonValue) : undefined,
     }));
   if (rows.length) await prisma.description.createMany({ data: rows });
-  return { saved: rows.length, skipped: body.descriptions.length - rows.length };
+
+  // The embedding column is pgvector (not in the Prisma client): one UPDATE for the whole batch.
+  const withVectors = kept.filter(({ d }) => d.embedding);
+  if (withVectors.length) {
+    const values = Prisma.join(withVectors.map(({ d, id }) => Prisma.sql`(${id}, ${vectorLiteral(d.embedding!)})`));
+    await prisma.$executeRaw`UPDATE "Description" AS t SET "embedding" = v.e::halfvec FROM (VALUES ${values}) AS v(id, e) WHERE t."id" = v.id`;
+  }
+  return { saved: rows.length, skipped: body.descriptions.length - rows.length, embedded: withVectors.length };
 }
 
 // ---------- POST /api/worker/alerts ----------

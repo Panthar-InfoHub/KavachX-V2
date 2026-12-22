@@ -63,6 +63,12 @@ export const settings = {
   /** Safety cap: AI calls per camera per day (IST). */
   dailyCapPerCamera: num("DAILY_CAP_PER_CAMERA", 5000),
 
+  // Search (Phase 7)
+  embedModel: str("EMBED_MODEL", "gemini-embedding-2"),
+  embedDims: num("EMBED_DIMS", 768),
+  /** Small web endpoint for the app (embed a question, cut a search clip), reached via the Cloudflare tunnel. */
+  workerPort: num("WORKER_PORT", 8787),
+
   // Alerts (Phase 5)
   /** MediaMTX playback server on this VM (cuts recordings into MP4). */
   playbackUrl: str("PLAYBACK_URL", "http://127.0.0.1:9996"),

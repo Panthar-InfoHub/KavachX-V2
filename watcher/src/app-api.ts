@@ -24,6 +24,8 @@ export type DescriptionOut = {
   isNight: boolean;
   model: string;
   ruleHits?: { ruleId: string; reason: string }[];
+  /** Meaning numbers for search (added just before sending). */
+  embedding?: number[];
 };
 
 export type UsageOut = {
