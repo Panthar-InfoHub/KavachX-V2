@@ -11,11 +11,15 @@ const COST_PER_HOUR = 1;
 
 export function CameraControls(props: {
   cameraId: string;
+  /** VIDEODB = classic (cost per hour, timer); WATCHER = new engine (today's pictures and cost). */
+  engine: "VIDEODB" | "WATCHER";
   aiState: AiState;
   aiError: string | null;
   onAt: string | null; // ISO time the current session started
+  today: { pictures: number; skipped: number; costUsd: number } | null;
 }) {
-  const { cameraId, aiState, onAt } = props;
+  const { cameraId, aiState, onAt, engine } = props;
+  const classic = engine === "VIDEODB";
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -34,16 +38,17 @@ export function CameraControls(props: {
   const running = aiState === "on" || aiState === "starting";
   const shownOn = pending && target !== null ? target : running;
 
-  // Clock for the running time / cost.
+  // Clock for the running time / cost (classic engine only).
   useEffect(() => {
-    if (!running) return;
+    if (!running || !classic) return;
     const tick = () => setNow(Date.now());
     tick();
     const t = setInterval(tick, 1000);
     return () => clearInterval(t);
-  }, [running]);
+  }, [running, classic]);
 
   // While starting, ask the server every 10 s whether the first description has arrived.
+  // (Classic: checks the AI service. New engine: just re-reads the page.)
   useEffect(() => {
     if (aiState !== "starting") return;
     const t = setInterval(async () => {
@@ -57,7 +62,7 @@ export function CameraControls(props: {
   function toggle() {
     setError(null);
     setTarget(!running);
-    setMessage(running ? "Switching off…" : "Checking video and starting AI…");
+    setMessage(running ? "Switching off…" : classic ? "Checking video and starting AI…" : "Checking video…");
     startTransition(async () => {
       const r = running ? await turnOffAction(cameraId) : await turnOnAction(cameraId);
       if (r.ok) setMessage(r.message ?? null);
@@ -78,7 +83,21 @@ export function CameraControls(props: {
     <div className="mt-6 border-t border-line pt-4">
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0 text-sm">
-          {running ? (
+          {props.today ? (
+            <dl className="flex gap-6">
+              <div>
+                <dt className="text-xs text-subtle">Pictures today</dt>
+                <dd className="text-fg tabular">
+                  {props.today.pictures}
+                  <span className="text-subtle"> · {props.today.skipped} skipped</span>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-subtle">Cost today</dt>
+                <dd className="text-fg tabular">${props.today.costUsd.toFixed(2)}</dd>
+              </div>
+            </dl>
+          ) : running ? (
             <dl className="flex gap-6">
               <div>
                 <dt className="text-xs text-subtle">Running</dt>

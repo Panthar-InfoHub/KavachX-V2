@@ -8,10 +8,16 @@ import { checkVideoLive } from "@/lib/vm-status";
 import { checkStarting, reconnectFresh, switchOff, MAX_ON_MINUTES } from "@/lib/camera-ai";
 import { findLeftoverStreams, stopLeftoverStreams } from "@/lib/orphan-streams";
 import { saveMissingAlertClips } from "@/lib/clip-store";
+import { effectiveEngine, getMasterEngine } from "@/lib/engine";
+import type { AiEngine } from "@/lib/generated/prisma/client";
 
 /** A description older than this means VideoDB has stalled. */
 const FRESH_DESCRIPTION_MS = 2 * 60_000;
 const KEEP_DAYS = 30;
+/** New engine: the watcher reports every minute; silent longer than this = not running. */
+const WATCHER_SILENT_MS = 2 * 60_000;
+/** New engine: even an unchanged scene is described at least every 10 min; allow some slack. */
+const WATCHER_DESCRIPTION_MS = 15 * 60_000;
 
 type Status = "healthy" | "warning" | "failed";
 
@@ -28,13 +34,13 @@ export async function runHealthCheck(cameraId?: string, gapMs = SCHEDULED_GAP_MS
   // Scheduled run only: note running streams no switched-on camera owns (checked again below).
   const suspects = cameraId ? [] : await findLeftoverStreams().catch(() => []);
 
-  const cameras = await prisma.camera.findMany({
-    where: cameraId ? { id: cameraId } : undefined,
-    include: withLatest,
-  });
+  const [cameras, master] = await Promise.all([
+    prisma.camera.findMany({ where: cameraId ? { id: cameraId } : undefined, include: withLatest }),
+    getMasterEngine(),
+  ]);
 
   // All cameras in parallel.
-  const results = await Promise.all(cameras.map((c) => checkOne(c, gapMs)));
+  const results = await Promise.all(cameras.map((c) => checkOne(c, gapMs, effectiveEngine(c, master))));
 
   // Safety net: stop leftover streams that are still leftovers after the camera checks.
   const stopped = await stopLeftoverStreams(suspects).catch((e) => [
@@ -85,12 +91,14 @@ async function readAiStatus(
   }
 }
 
-async function checkOne(cam: CameraWithLatest, gapMs: number): Promise<CameraHealth> {
+async function checkOne(cam: CameraWithLatest, gapMs: number, engine: AiEngine): Promise<CameraHealth> {
   const notes: string[] = [];
   let status = "healthy" as Status;
   const worse = (s: Status) => {
     if (s === "failed" || (s === "warning" && status === "healthy")) status = s;
   };
+
+  if (engine === "WATCHER") return checkWatcherCamera(cam, gapMs, notes, () => status, worse);
 
   const aiActive = cam.aiState === "on" || cam.aiState === "starting";
 
@@ -154,15 +162,76 @@ async function checkOne(cam: CameraWithLatest, gapMs: number): Promise<CameraHea
     notes.push(`Last AI error: ${cam.aiError}`);
   }
 
+  return record(cam, { videoLive: video.live, bytesGrowing: video.bytesGrowing, videodbOn, lastDescriptionAt, status }, notes);
+}
+
+/**
+ * New engine (watcher on the VM): video live + the watcher reporting + a recent description.
+ * Never calls the classic AI service, except to stop a classic stream left running (it costs money).
+ */
+async function checkWatcherCamera(
+  cam: CameraWithLatest,
+  gapMs: number,
+  notes: string[],
+  status: () => Status,
+  worse: (s: Status) => void
+): Promise<CameraHealth> {
+  const [video, latest] = await Promise.all([
+    checkVideoLive(cam.mediamtxPath, gapMs),
+    prisma.description.findFirst({
+      where: { cameraId: cam.id },
+      orderBy: { capturedAt: "desc" },
+      select: { capturedAt: true },
+    }),
+  ]);
+  if (!video.live) {
+    worse("failed");
+    notes.push(video.note ?? "No video");
+  }
+
+  if (cam.aiState === "on" || cam.aiState === "starting") {
+    await switchOff(cam.id, undefined, "camera moved to the new engine");
+    worse("warning");
+    notes.push("Classic AI was still running — switched off");
+  }
+
+  const lastDescriptionAt = latest?.capturedAt ?? null;
+  if (cam.isOn && video.live) {
+    const seen = cam.watcherLastSeenAt;
+    if (!seen || Date.now() - seen.getTime() > WATCHER_SILENT_MS) {
+      worse("failed");
+      notes.push(
+        `New engine not reporting${seen ? ` since ${seen.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })}` : ""} — check kavach-watcher on the VM`
+      );
+    } else if (!lastDescriptionAt || Date.now() - lastDescriptionAt.getTime() > WATCHER_DESCRIPTION_MS) {
+      worse("warning");
+      notes.push("New engine running but no recent AI description");
+    }
+  }
+
+  return record(
+    cam,
+    { videoLive: video.live, bytesGrowing: video.bytesGrowing, videodbOn: false, lastDescriptionAt, status: status() },
+    notes
+  );
+}
+
+/** Saves the health row and raises a System alert when a camera newly fails. */
+async function record(
+  cam: CameraWithLatest,
+  r: { videoLive: boolean; bytesGrowing: boolean; videodbOn: boolean; lastDescriptionAt: Date | null; status: Status },
+  notes: string[]
+): Promise<CameraHealth> {
+  const status = r.status;
   const note = notes.length ? notes.join(" · ") : null;
 
   await prisma.healthCheck.create({
     data: {
       cameraId: cam.id,
-      videoLive: video.live,
-      bytesGrowing: video.bytesGrowing,
-      videodbOn,
-      lastDescriptionAt,
+      videoLive: r.videoLive,
+      bytesGrowing: r.bytesGrowing,
+      videodbOn: r.videodbOn,
+      lastDescriptionAt: r.lastDescriptionAt,
       status,
       note,
     },

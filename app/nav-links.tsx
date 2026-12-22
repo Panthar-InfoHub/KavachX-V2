@@ -9,6 +9,7 @@ const menu = [
   { href: "/alerts", label: "Alerts" },
   { href: "/rules", label: "Rules" },
   { href: "/reports", label: "Reports" },
+  { href: "/settings", label: "Settings" },
 ];
 
 export function NavLinks() {

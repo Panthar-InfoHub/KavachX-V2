@@ -109,7 +109,10 @@ async function AlertsContent({ searchParams }: { searchParams: PageProps<"/alert
                 a.type === "SYSTEM" ? (
                   <span className={tag.danger}>System</span>
                 ) : (
-                  <span className={tag.neutral}>Rule</span>
+                  <span className="flex gap-1">
+                    <span className={tag.neutral}>Rule</span>
+                    {a.source === "WATCHER" && <span className={tag.accent}>New engine</span>}
+                  </span>
                 )
               }
               title={a.rule?.textAsTyped ?? "Camera health problem"}

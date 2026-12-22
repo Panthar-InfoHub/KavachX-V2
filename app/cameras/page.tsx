@@ -8,6 +8,10 @@ import { card, dot, EmptyState, PageHeader, Shimmer, tag } from "../ui";
 import { CameraControls } from "./camera-controls";
 import { RefreshCreditButton } from "./refresh-credit-button";
 import { HealthRow } from "./health-row";
+import { EngineSelect } from "./engine-select";
+import { effectiveEngine, getMasterEngine } from "@/lib/engine";
+import { istToday } from "@/lib/worker";
+import type { AiEngine, Camera } from "@/lib/generated/prisma/client";
 
 export const metadata = { title: "Cameras · Kavach X" };
 // The On switch checks the VM and starts the AI — allow up to 60 s.
@@ -20,8 +24,9 @@ export default function CamerasPage() {
         title="Cameras"
         intro={
           <>
-            Switch a camera&apos;s AI on only when you need it. It costs about $1 per camera per hour and
-            switches off automatically after {formatLimit(MAX_ON_MINUTES)}.
+            Switch a camera&apos;s AI on only when you need it. On the classic engine it costs about $1 per
+            camera per hour and switches off automatically after {formatLimit(MAX_ON_MINUTES)}; the new engine
+            costs a few cents per hour and can stay on.
           </>
         }
       />
@@ -34,15 +39,21 @@ export default function CamerasPage() {
 
 async function CameraList() {
   await connection(); // always read fresh from the database
-  const cameras = await prisma.camera.findMany({
-    orderBy: [{ site: "asc" }, { channel: "asc" }],
-    include: {
-      streamSessions: { where: { offAt: null }, orderBy: { onAt: "desc" }, take: 1 },
-      healthChecks: { orderBy: { checkedAt: "desc" }, take: 1 },
-    },
-  });
-
-  const onCount = cameras.filter((c) => c.aiState === "on" || c.aiState === "starting").length;
+  const [master, cameras] = await Promise.all([
+    getMasterEngine(),
+    prisma.camera.findMany({
+      orderBy: [{ site: "asc" }, { channel: "asc" }],
+      relationLoadStrategy: "join",
+      include: {
+        streamSessions: { where: { offAt: null }, orderBy: { onAt: "desc" }, take: 1 },
+        healthChecks: { orderBy: { checkedAt: "desc" }, take: 1 },
+        descriptions: { orderBy: { capturedAt: "desc" }, take: 1 },
+        aiUsage: { where: { date: istToday() }, take: 1 },
+      },
+    }),
+  ]);
+  const { now, view } = buildView(cameras, master);
+  const onCount = view.filter((v) => v.state === "on" || v.state === "starting").length;
   const sites = new Set(cameras.map((c) => c.site)).size;
 
   return (
@@ -73,12 +84,20 @@ async function CameraList() {
         <EmptyState title="No cameras yet">Cameras appear here once they are added to the database.</EmptyState>
       ) : (
         <ul className="grid gap-6 md:grid-cols-2">
-          {cameras.map((cam) => (
+          {view.map(({ cam, engine, state }) => (
             <li key={cam.id} className={`${card} flex flex-col overflow-hidden`}>
               {/* What the camera sees, as told by the AI */}
               <div className="relative flex aspect-video flex-col justify-end bg-sunken p-4 sm:p-6">
                 <span className={`${tag.neutral} absolute left-4 top-4 bg-surface tabular`}>CH {cam.channel}</span>
-                {cam.aiState === "on" && cam.videodbStreamId && cam.videodbDescriptionId ? (
+                {engine === "WATCHER" ? (
+                  cam.isOn && cam.descriptions[0] && now - cam.descriptions[0].capturedAt.getTime() < 10 * 60_000 ? (
+                    <SavedDescription text={cam.descriptions[0].text} at={cam.descriptions[0].capturedAt} />
+                  ) : (
+                    <Placeholder
+                      text={cam.isOn ? "Waiting for the first AI description…" : "Switch the AI on to see what this camera sees."}
+                    />
+                  )
+                ) : cam.aiState === "on" && cam.videodbStreamId && cam.videodbDescriptionId ? (
                   // Loads on its own, so the cards show without waiting for the AI service.
                   <Suspense fallback={<Placeholder text="Waiting for the next AI description…" />}>
                     <LatestDescription streamId={cam.videodbStreamId} descriptionId={cam.videodbDescriptionId} />
@@ -102,8 +121,10 @@ async function CameraList() {
                     <h2 className="text-lg capitalize text-fg">{cam.name}</h2>
                     <p className="mt-1 text-sm text-subtle">{cam.site}</p>
                   </div>
-                  <AiTag state={cam.aiState} />
+                  <AiTag state={state} />
                 </div>
+
+                <EngineSelect cameraId={cam.id} choice={cam.aiEngine} master={master} />
 
                 <dl className="mt-6 grid grid-cols-2 gap-4">
                   <div className="min-w-0">
@@ -134,9 +155,19 @@ async function CameraList() {
                 <div className="mt-auto">
                   <CameraControls
                     cameraId={cam.id}
-                    aiState={cam.aiState}
+                    engine={engine}
+                    aiState={engine === "VIDEODB" ? cam.aiState : state}
                     aiError={cam.aiError}
                     onAt={cam.streamSessions[0]?.onAt.toISOString() ?? null}
+                    today={
+                      engine === "WATCHER"
+                        ? {
+                            pictures: cam.aiUsage[0]?.aiCalls ?? 0,
+                            skipped: cam.aiUsage[0]?.framesSkipped ?? 0,
+                            costUsd: cam.aiUsage[0]?.estCostUsd ?? 0,
+                          }
+                        : null
+                    }
                   />
                 </div>
               </div>
@@ -196,6 +227,18 @@ async function LatestDescription({ streamId, descriptionId }: { streamId: string
   );
 }
 
+/** New engine: no live call needed, the latest description is already in our database. */
+function SavedDescription({ text, at }: { text: string; at: Date }) {
+  return (
+    <figure>
+      <blockquote className="text-base text-fg">{text}</blockquote>
+      <figcaption className="mt-2 text-xs text-subtle tabular">
+        AI description · {at.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })}
+      </figcaption>
+    </figure>
+  );
+}
+
 function Placeholder({ text }: { text: string }) {
   return (
     <div className="flex items-center gap-2 text-subtle">
@@ -204,6 +247,23 @@ function Placeholder({ text }: { text: string }) {
     </div>
   );
 }
+
+/** Each camera's engine and the state to show (read once per request, after connection()). */
+function buildView<C extends Camera>(cameras: C[], master: AiEngine) {
+  const now = Date.now();
+  const view = cameras.map((c) => {
+    const engine = effectiveEngine(c, master);
+    const seenRecently = !!c.watcherLastSeenAt && now - c.watcherLastSeenAt.getTime() < WATCHER_SILENT_MS;
+    // The new engine has no "starting" state of its own: On + not reporting yet = starting.
+    const state: keyof typeof aiLook =
+      engine === "VIDEODB" ? c.aiState : c.isOn ? (seenRecently ? "on" : "starting") : "off";
+    return { cam: c, engine, state };
+  });
+  return { now, view };
+}
+
+/** New engine: no report from the watcher for this long = not running. */
+const WATCHER_SILENT_MS = 2 * 60_000;
 
 function formatLimit(minutes: number) {
   if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"}`;

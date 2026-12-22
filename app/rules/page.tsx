@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { effectiveEngine, getMasterEngine } from "@/lib/engine";
 import { ChevronRight } from "lucide-react";
 import { card, dot, EmptyState, PageHeader, Shimmer, tag } from "../ui";
 import { RuleForm } from "./rule-form";
@@ -30,16 +31,19 @@ export default function RulesPage() {
 
 async function RulesContent() {
   await connection();
-  const cameras = await prisma.camera.findMany({
-    orderBy: [{ site: "asc" }, { channel: "asc" }],
-    include: {
-      rules: {
-        where: { status: { not: "hidden" } },
-        orderBy: { createdAt: "desc" },
-        include: { _count: { select: { alerts: true } } },
+  const [master, cameras] = await Promise.all([
+    getMasterEngine(),
+    prisma.camera.findMany({
+      orderBy: [{ site: "asc" }, { channel: "asc" }],
+      include: {
+        rules: {
+          where: { status: { not: "hidden" } },
+          orderBy: { createdAt: "desc" },
+          include: { _count: { select: { alerts: true } } },
+        },
       },
-    },
-  });
+    }),
+  ]);
 
   return (
     <div className="grid gap-8 lg:grid-cols-[384px_1fr] lg:items-start">
@@ -49,7 +53,8 @@ async function RulesContent() {
 
       <div className="space-y-8">
         {cameras.map((cam) => {
-          const live = cam.aiState === "on" || cam.aiState === "starting";
+          const live =
+            effectiveEngine(cam, master) === "WATCHER" ? cam.isOn : cam.aiState === "on" || cam.aiState === "starting";
           return (
             <section key={cam.id} aria-labelledby={`cam-${cam.id}`}>
               <div className="mb-4 flex flex-wrap items-center gap-2">
