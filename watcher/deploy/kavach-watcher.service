@@ -1,0 +1,21 @@
+# systemd service for the watcher. Install on the VM (see docs/upgrade-plan.md Phase 4):
+#   sudo cp ~/kavach/watcher/deploy/kavach-watcher.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now kavach-watcher
+# Logs: journalctl -u kavach-watcher -f
+[Unit]
+Description=Kavach watcher (camera pictures -> AI -> app)
+After=network-online.target kavach-mediamtx.service
+Wants=network-online.target
+
+[Service]
+User=kavachx-vm
+WorkingDirectory=/home/kavachx-vm/kavach/watcher
+EnvironmentFile=/etc/kavach/watcher.env
+ExecStart=/home/kavachx-vm/.nvm/versions/node/v26.15.1/bin/node src/main.ts
+Restart=always
+RestartSec=5
+# Keep the small VM safe if something leaks memory.
+MemoryMax=600M
+
+[Install]
+WantedBy=multi-user.target

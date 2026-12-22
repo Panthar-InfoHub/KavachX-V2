@@ -1,0 +1,116 @@
+// Kavach X watcher — runs on the VM as systemd service kavach-watcher.
+//   every 60 s: read /api/worker/config → start/stop camera loops (cameras On with engine WATCHER)
+//   every 15 s: send queued descriptions to the app
+//   every 60 s: heartbeat + AI usage counts
+// Start by hand (VM, watcher folder):  set -a; . /etc/kavach/watcher.env; set +a; node src/main.ts
+import { appApi, type DescriptionOut } from "./app-api.ts";
+import { GeminiProvider } from "./ai/gemini.ts";
+import { CameraWorker } from "./camera.ts";
+import { settings } from "./settings.ts";
+import { usage } from "./usage.ts";
+import { log } from "./log.ts";
+
+const ai = new GeminiProvider();
+const workers = new Map<string, CameraWorker>();
+let queue: DescriptionOut[] = [];
+const MAX_QUEUE = 2_000;
+let lastConfigOkAt = Date.now();
+
+function enqueue(d: DescriptionOut) {
+  queue.push(d);
+  if (queue.length > MAX_QUEUE) queue = queue.slice(-MAX_QUEUE); // app down for long: keep the newest
+}
+
+async function refreshConfig() {
+  try {
+    const cfg = await appApi.config();
+    lastConfigOkAt = Date.now();
+    const wanted = new Map(cfg.cameras.filter((c) => c.isOn).map((c) => [c.id, c]));
+
+    for (const [id, w] of workers) {
+      const c = wanted.get(id);
+      if (!c || c.mediamtxPath !== w.path) {
+        w.stop();
+        workers.delete(id);
+      }
+    }
+    for (const [id, c] of wanted) {
+      const w = workers.get(id);
+      if (w) w.update(c);
+      else {
+        const nw = new CameraWorker(c, ai, enqueue);
+        workers.set(id, nw);
+        nw.start();
+      }
+    }
+  } catch (e) {
+    log.error("app", `config failed: ${(e as Error).message}`);
+    const downMin = (Date.now() - lastConfigOkAt) / 60_000;
+    if (downMin >= settings.stopAfterAppDownMinutes && workers.size) {
+      log.warn("app", `app unreachable for ${Math.round(downMin)} min, stopping all cameras`);
+      for (const w of workers.values()) w.stop();
+      workers.clear();
+    }
+  }
+}
+
+async function flush() {
+  if (!queue.length) return;
+  const batch = queue.splice(0, 200);
+  try {
+    await appApi.descriptions(batch);
+  } catch (e) {
+    queue.unshift(...batch); // try again next time
+    log.error("app", `sending ${batch.length} description(s) failed: ${(e as Error).message}`);
+  }
+}
+
+async function heartbeat() {
+  const counts = usage.take([...workers.keys()]);
+  try {
+    await appApi.heartbeat(counts);
+  } catch (e) {
+    usage.giveBack(counts);
+    log.error("app", `heartbeat failed: ${(e as Error).message}`);
+  }
+}
+
+/** Runs fn now and then every `seconds`, never two at once. */
+function every(seconds: number, fn: () => Promise<void>) {
+  let running = false;
+  const tick = async () => {
+    if (running) return;
+    running = true;
+    try {
+      await fn();
+    } finally {
+      running = false;
+    }
+  };
+  void tick();
+  return setInterval(tick, seconds * 1000);
+}
+
+log.info(
+  "watcher",
+  `starting · app ${settings.appUrl} · model ${ai.model} (${settings.aiMediaResolution} detail, ${settings.aiThinking} thinking) · ` +
+    `1 picture / ${settings.frameIntervalS} s${settings.dryRun ? " · DRY RUN" : ""}`
+);
+const timers = [
+  every(settings.configEveryS, refreshConfig),
+  every(settings.flushEveryS, flush),
+  every(settings.heartbeatEveryS, heartbeat),
+];
+
+let stopping = false;
+async function shutdown(signal: string) {
+  if (stopping) return;
+  stopping = true;
+  log.info("watcher", `${signal}: stopping`);
+  timers.forEach(clearInterval);
+  for (const w of workers.values()) w.stop();
+  await Promise.race([Promise.all([flush(), heartbeat()]), new Promise((r) => setTimeout(r, 8_000))]);
+  process.exit(0);
+}
+process.on("SIGTERM", () => void shutdown("SIGTERM"));
+process.on("SIGINT", () => void shutdown("SIGINT"));

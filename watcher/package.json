@@ -1,0 +1,24 @@
+{
+  "name": "kavach-watcher",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Kavach X watcher: camera pictures -> cheap vision AI -> app. Runs on the VM (systemd kavach-watcher).",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@google/genai": "^3.11.1",
+    "aws4fetch": "^1.0.20",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "^5.9.3"
+  }
+}

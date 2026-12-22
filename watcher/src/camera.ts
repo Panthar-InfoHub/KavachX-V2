@@ -1,0 +1,122 @@
+// One camera: pictures from ffmpeg → motion check → AI → description queued for the app,
+// and rule hits → alerts with clips (alerts.ts).
+import type { CameraConfig, DescriptionOut } from "./app-api.ts";
+import type { VisionProvider } from "./ai/types.ts";
+import { FrameSource } from "./frames.ts";
+import { AlertTracker } from "./alerts.ts";
+import { changedShare, thumb } from "./motion.ts";
+import { settings } from "./settings.ts";
+import { usage } from "./usage.ts";
+import { log } from "./log.ts";
+
+export class CameraWorker {
+  private cfg: CameraConfig;
+  private readonly source: FrameSource;
+  private readonly alerts: AlertTracker;
+  private readonly ai: VisionProvider;
+  private readonly send: (d: DescriptionOut) => void;
+  private busy = false;
+  private lastSentThumb: Buffer | null = null;
+  private lastSentAt = 0;
+  private capWarned = false;
+
+  constructor(cfg: CameraConfig, ai: VisionProvider, send: (d: DescriptionOut) => void) {
+    this.cfg = cfg;
+    this.ai = ai;
+    this.send = send;
+    this.alerts = new AlertTracker(cfg.id, cfg.name, cfg.mediamtxPath);
+    this.source = new FrameSource(cfg.name, cfg.mediamtxPath, (jpeg, at) => void this.onFrame(jpeg, at));
+  }
+
+  get id() {
+    return this.cfg.id;
+  }
+  get path() {
+    return this.cfg.mediamtxPath;
+  }
+
+  start() {
+    log.info(this.cfg.name, `watching ${this.cfg.mediamtxPath} with ${this.cfg.rules.length} rule(s)${settings.dryRun ? " (DRY RUN, no AI)" : ""}`);
+    this.source.start();
+  }
+
+  stop() {
+    this.source.stop();
+    log.info(this.cfg.name, "stopped");
+  }
+
+  /** New instructions or rules from the app (no restart needed). */
+  update(cfg: CameraConfig) {
+    const rulesChanged = cfg.rules.map((r) => r.id).join() !== this.cfg.rules.map((r) => r.id).join();
+    if (rulesChanged) log.info(cfg.name, `rules now: ${cfg.rules.length}`);
+    this.cfg = cfg;
+  }
+
+  private async onFrame(jpeg: Buffer, at: Date) {
+    usage.add(this.cfg.id, { framesSeen: 1 });
+    if (this.busy) {
+      usage.add(this.cfg.id, { framesSkipped: 1 }); // still waiting for the last AI answer
+      return;
+    }
+    this.busy = true;
+    try {
+      const small = await thumb(jpeg);
+      const share = this.lastSentThumb ? changedShare(small, this.lastSentThumb) : 1;
+      const forced = Date.now() - this.lastSentAt >= settings.forceSendMinutes * 60_000;
+      if (share < settings.motionMinChanged && !forced) {
+        usage.add(this.cfg.id, { framesSkipped: 1 });
+        return;
+      }
+      const why = forced && share < settings.motionMinChanged ? "regular check" : `${(share * 100).toFixed(1)}% changed`;
+
+      if (usage.callsToday(this.cfg.id) >= settings.dailyCapPerCamera) {
+        usage.add(this.cfg.id, { framesSkipped: 1 });
+        if (!this.capWarned) log.warn(this.cfg.name, `daily cap of ${settings.dailyCapPerCamera} AI calls reached, AI paused until midnight (IST)`);
+        this.capWarned = true;
+        return;
+      }
+      this.capWarned = false;
+
+      if (settings.dryRun) {
+        log.info(this.cfg.name, `would send to AI (${why})`);
+        this.lastSentThumb = small;
+        this.lastSentAt = Date.now();
+        return;
+      }
+
+      const rules = this.cfg.rules;
+      const r = await this.ai.describe({ jpeg, instructions: this.cfg.instructions, rules: rules.map((x) => x.text) });
+      // Only after a good answer: a failed call is simply tried again with the next picture.
+      this.lastSentThumb = small;
+      this.lastSentAt = Date.now();
+      usage.add(this.cfg.id, { aiCalls: 1, inputTokens: r.inputTokens, outputTokens: r.outputTokens, estCostUsd: r.costUsd });
+
+      const hits = r.scene.rule_hits
+        .filter((h) => h.rule >= 1 && h.rule <= rules.length)
+        .map((h) => ({ ruleId: rules[h.rule - 1].id, reason: h.reason.slice(0, 500) }));
+
+      this.send({
+        cameraId: this.cfg.id,
+        capturedAt: at.toISOString(),
+        text: r.scene.description.slice(0, 2000),
+        peopleCount: r.scene.people_count,
+        objects: r.scene.notable_objects.slice(0, 30).map((s) => s.slice(0, 60)).filter(Boolean),
+        colours: r.scene.colours.slice(0, 30).map((s) => s.slice(0, 60)).filter(Boolean),
+        isNight: r.scene.is_night,
+        model: r.model,
+        ruleHits: hits.length ? hits : undefined,
+      });
+      this.alerts.onResult(rules, hits, at);
+
+      log.info(
+        this.cfg.name,
+        `${why} → ${r.scene.people_count} people${hits.length ? `, RULE HIT ${hits.length}` : ""} · ` +
+          `${r.ms} ms, ${r.inputTokens}/${r.outputTokens} tokens · "${r.scene.description.slice(0, 160)}"`
+      );
+    } catch (e) {
+      log.error(this.cfg.name, `AI call failed: ${(e as Error).message.slice(0, 300)}`);
+    } finally {
+      this.busy = false;
+    }
+  }
+}

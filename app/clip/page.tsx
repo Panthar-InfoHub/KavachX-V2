@@ -23,8 +23,9 @@ const MAX_SECONDS = 10 * 60;
 const VIDEO_PIECES_ORIGIN = "https://rt.cdn.videodb.io";
 
 type Search = { stream?: string; start?: string; end?: string; alert?: string };
-/** saved: playing the MP4 from R2 (true) or the AI service's stream (false). */
-type Clip = { src: string; cameraName: string; start: Date; end: Date; saved: boolean };
+/** saved: playing the MP4 from R2 (true) or the AI service's stream (false).
+ *  cover: hide the classic AI service's watermark (watcher clips have none). */
+type Clip = { src: string; cameraName: string; start: Date; end: Date; saved: boolean; cover: boolean };
 
 export default function ClipPage(props: PageProps<"/clip">) {
   return (
@@ -61,7 +62,7 @@ async function ClipContent({ searchParams }: { searchParams: PageProps<"/clip">[
       title={clip.cameraName}
       subtitle={timeRange(clip.start, clip.end)}
       fallback={fallback}
-      body={<ClipPlayer src={clip.src} />}
+      body={<ClipPlayer src={clip.src} cover={clip.cover} />}
     />
   );
 }
@@ -89,12 +90,18 @@ async function fromAlert(alertId: string): Promise<Clip> {
   if (!alert) throw new Error("This alert was not found.");
   const base = { cameraName: alert.camera.name, start: alert.startTime, end: alert.endTime };
 
-  if (alert.storedClip) return { ...base, src: storedClipUrl(alert.storedClip.key), saved: true };
+  if (alert.storedClip) {
+    const clip = alert.storedClip;
+    if (clip.expiresAt && clip.expiresAt < new Date()) {
+      throw new Error("This clip has expired: alert clips are kept for 30 days.");
+    }
+    return { ...base, src: storedClipUrl(clip.key), saved: true, cover: clip.source !== "watcher" };
+  }
 
   const src = videoLink(alert.clipUrl);
   if (!src) throw new Error("This alert has no clip.");
   after(() => saveAlertClip(alert.id).catch((e) => console.error("Clip save failed:", (e as Error).message))); // not saved yet (e.g. a failed upload) — try now
-  return { ...base, src, saved: false };
+  return { ...base, src, saved: false, cover: true };
 }
 
 async function fromSearch(sp: Search): Promise<Clip> {
@@ -123,7 +130,7 @@ async function fromSearch(sp: Search): Promise<Clip> {
   const cameraName = camera?.name ?? "Camera clip";
 
   // Played before: straight from R2, no AI-service call needed.
-  if (saved) return { ...base, cameraName, src: saved.url, saved: true };
+  if (saved) return { ...base, cameraName, src: saved.url, saved: true, cover: true };
 
   const made = await getClip(stream, s0, s1).catch((e: Error) => {
     throw new Error(`Could not make this clip: ${e.message}. The recording may not be stored for this time.`);
@@ -133,7 +140,7 @@ async function fromSearch(sp: Search): Promise<Clip> {
   // First play: show it now from the AI service, and save it to R2 for next time.
   const m3u8 = made.streamUrl;
   after(() => saveSearchClip(stream, s0, s1, m3u8).catch((e) => console.error("Clip save failed:", (e as Error).message)));
-  return { ...base, cameraName, src: m3u8, saved: false };
+  return { ...base, cameraName, src: m3u8, saved: false, cover: true };
 }
 
 function timeRange(start: Date, end: Date): string {

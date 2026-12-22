@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The watcher runs on the VM, not in the app (own package.json + tsconfig).
+    "watcher/**",
   ]),
 ]);
 

@@ -13,7 +13,7 @@ import { button } from "../ui";
 // (Only AI-service streams use it; saved MP4 clips don't.)
 const hlsModule = typeof window !== "undefined" ? import("hls.js") : null;
 
-export function ClipPlayer({ src }: { src: string }) {
+export function ClipPlayer({ src, cover = true }: { src: string; cover?: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
@@ -124,19 +124,22 @@ export function ClipPlayer({ src }: { src: string }) {
           </div>
         )}
         {/* Solid cover over the provider's watermark (measured at x 457–673, y 487–545 of 704×576), with a margin.
-            Always black with the white logo: it sits on the video, whatever the theme. */}
-        <div
-          className="pointer-events-none absolute flex items-center justify-center rounded-button bg-video"
-          style={{ left: "63.8%", top: "83.3%", width: "32.7%", height: "12.5%" }}
-        >
-          <Image
-            src="/kairos-logo.png"
-            alt="Kairos"
-            width={702}
-            height={76}
-            className="h-auto max-h-[45%] w-[80%] object-contain"
-          />
-        </div>
+            Always black with the white logo: it sits on the video, whatever the theme.
+            Watcher clips come from our own recording and have no watermark: no cover. */}
+        {cover && (
+          <div
+            className="pointer-events-none absolute flex items-center justify-center rounded-button bg-video"
+            style={{ left: "63.8%", top: "83.3%", width: "32.7%", height: "12.5%" }}
+          >
+            <Image
+              src="/kairos-logo.png"
+              alt="Kairos"
+              width={702}
+              height={76}
+              className="h-auto max-h-[45%] w-[80%] object-contain"
+            />
+          </div>
+        )}
       </div>
 
       <div className="flex h-16 items-center gap-3 border-t border-line bg-surface px-3 sm:gap-4 sm:px-4">

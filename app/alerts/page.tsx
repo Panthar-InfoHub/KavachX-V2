@@ -114,7 +114,7 @@ async function AlertsContent({ searchParams }: { searchParams: PageProps<"/alert
               }
               title={a.rule?.textAsTyped ?? "Camera health problem"}
               aside={
-                a.clipUrl && (
+                (a.clipUrl || a.storedClipId) && (
                   <Link href={`/clip?alert=${a.id}`} className={`${button.small} shrink-0`}>
                     <Play size={12} aria-hidden /> Play clip
                   </Link>
