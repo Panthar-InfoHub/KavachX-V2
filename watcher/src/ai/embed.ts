@@ -11,18 +11,29 @@ export function embedText(d: { text: string; objects?: string[]; colours?: strin
   return parts.join(" ");
 }
 
-/** Embeddings for up to 100 texts in one call. */
+/** Embeddings for up to 100 texts. gemini-embedding-2 combines a list of contents into ONE embedding,
+ *  so each text is its own request (8 at a time). */
 export async function embedTexts(texts: string[]): Promise<number[][]> {
-  if (!texts.length) return [];
   if (texts.length > 100) throw new Error("at most 100 texts per call");
+  const out: number[][] = new Array(texts.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < texts.length) {
+      const i = next++;
+      out[i] = await embedOne(texts[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(8, texts.length) }, worker));
+  return out;
+}
+
+async function embedOne(text: string): Promise<number[]> {
   const res = await googleAi.models.embedContent({
     model: settings.embedModel,
-    contents: texts,
+    contents: text,
     config: { outputDimensionality: settings.embedDims, abortSignal: AbortSignal.timeout(30_000) },
   });
-  const out = (res.embeddings ?? []).map((e) => e.values ?? []);
-  if (out.length !== texts.length || out.some((v) => v.length !== settings.embedDims)) {
-    throw new Error(`unexpected embedding answer (${out.length} for ${texts.length} texts)`);
-  }
-  return out;
+  const v = res.embeddings?.[0]?.values ?? [];
+  if (v.length !== settings.embedDims) throw new Error(`unexpected embedding size ${v.length}`);
+  return v;
 }
