@@ -53,8 +53,10 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
   return (
     <>
       {/* GET form: the search lives in the address, so results can be shared or reloaded.
-          next/form moves to the results without reloading the whole site. */}
-      <Form key={JSON.stringify(sp)} action="/search" role="search" className={`${card} p-4 sm:p-6`}>
+          next/form moves to the results without reloading the whole site.
+          The form itself is never re-created (a key on it left the old, still-"Searching…" form on screen
+          next to the new one); each field gets a key instead, so it shows the new value after navigation. */}
+      <Form action="/search" role="search" className={`${card} p-4 sm:p-6`}>
         <label htmlFor="q" className="sr-only">
           What are you looking for?
         </label>
@@ -62,9 +64,11 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
           <div className="relative flex-1">
             <SearchIcon size={16} aria-hidden className="pointer-events-none absolute left-3 top-3 text-subtle" />
             <input
+              key={`q:${q}`}
               id="q"
               name="q"
               defaultValue={q}
+              autoComplete="off"
               placeholder="e.g. person standing at the reception desk"
               className={`${field} pl-8`}
               autoFocus
@@ -76,7 +80,7 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <label htmlFor="camera" className={label}>Camera</label>
-            <select id="camera" name="camera" defaultValue={sp.camera ?? ""} className={`${field} capitalize`}>
+            <select key={`camera:${sp.camera ?? ""}`} id="camera" name="camera" defaultValue={sp.camera ?? ""} className={`${field} capitalize`}>
               <option value="">All cameras</option>
               {cameras.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -87,15 +91,15 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
           </div>
           <div>
             <label htmlFor="date" className={label}>Date (IST)</label>
-            <input id="date" type="date" name="date" defaultValue={sp.date ?? ""} className={field} />
+            <input key={`date:${sp.date ?? ""}`} id="date" type="date" name="date" defaultValue={sp.date ?? ""} className={field} />
           </div>
           <div>
             <label htmlFor="from" className={label}>From</label>
-            <input id="from" type="time" name="from" defaultValue={sp.from ?? ""} className={field} />
+            <input key={`from:${sp.from ?? ""}`} id="from" type="time" name="from" defaultValue={sp.from ?? ""} className={field} />
           </div>
           <div>
             <label htmlFor="to" className={label}>To</label>
-            <input id="to" type="time" name="to" defaultValue={sp.to ?? ""} className={field} />
+            <input key={`to:${sp.to ?? ""}`} id="to" type="time" name="to" defaultValue={sp.to ?? ""} className={field} />
           </div>
         </div>
 
