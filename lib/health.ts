@@ -18,6 +18,8 @@ const KEEP_DAYS = 30;
 const WATCHER_SILENT_MS = 2 * 60_000;
 /** New engine: even an unchanged scene is described at least every 10 min; allow some slack. */
 const WATCHER_DESCRIPTION_MS = 15 * 60_000;
+/** New engine: right after switching on, give the watcher this long before calling it failed. */
+const WATCHER_START_GRACE_MS = 3 * 60_000;
 
 type Status = "healthy" | "warning" | "failed";
 
@@ -198,7 +200,12 @@ async function checkWatcherCamera(
   const lastDescriptionAt = latest?.capturedAt ?? null;
   if (cam.isOn && video.live) {
     const seen = cam.watcherLastSeenAt;
-    if (!seen || Date.now() - seen.getTime() > WATCHER_SILENT_MS) {
+    // Just switched on: the watcher picks a camera up within a minute (it reads its settings every 60 s).
+    const justOn = !!cam.lastOnAt && Date.now() - cam.lastOnAt.getTime() < WATCHER_START_GRACE_MS;
+    if (justOn && (!seen || seen < cam.lastOnAt!)) {
+      worse("warning");
+      notes.push("New engine starting — first report within about a minute");
+    } else if (!seen || Date.now() - seen.getTime() > WATCHER_SILENT_MS) {
       worse("failed");
       notes.push(
         `New engine not reporting${seen ? ` since ${seen.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })}` : ""} — check kavach-watcher on the VM`
