@@ -13,7 +13,8 @@ export const SYSTEM_PROMPT = [
   "Rules: you get a numbered list of situations. Put a rule in rule_hits ONLY if this picture clearly and explicitly shows that situation right now. If you are not sure, leave it out. The reason is one short sentence about what you see.",
 ].join("\n");
 
-export function userPrompt(instructions: string, rules: string[]): string {
+/** short = one sentence (cheaper: the answer is about half the cost). */
+export function userPrompt(instructions: string, rules: string[], short = false): string {
   const ruleList = rules.length
     ? rules.map((r, i) => `${i + 1}. ${r.trim().replace(/[.\s]+$/, "")}`).join("\n")
     : "(none — leave rule_hits empty)";
@@ -21,7 +22,9 @@ export function userPrompt(instructions: string, rules: string[]): string {
     "Camera instructions:",
     instructions,
     "",
-    "Write the description in two or three short, factual sentences.",
+    short
+      ? "Write the description as ONE short, factual sentence."
+      : "Write the description in two or three short, factual sentences.",
     "",
     "Rules to check:",
     ruleList,

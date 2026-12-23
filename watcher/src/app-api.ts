@@ -36,6 +36,8 @@ export type UsageOut = {
   inputTokens: number;
   outputTokens: number;
   estCostUsd: number;
+  /** Seconds the camera was watched (pictures × picture interval). */
+  secondsOn: number;
 };
 
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {

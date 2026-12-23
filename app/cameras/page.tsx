@@ -40,7 +40,7 @@ export default function CamerasPage() {
 
 async function CameraList() {
   await connection(); // always read fresh from the database
-  const [master, cameras] = await Promise.all([
+  const [master, cameras, totals] = await Promise.all([
     getMasterEngine(),
     prisma.camera.findMany({
       orderBy: [{ site: "asc" }, { channel: "asc" }],
@@ -52,7 +52,10 @@ async function CameraList() {
         aiUsage: { where: { date: istToday() }, take: 1 },
       },
     }),
+    // New engine, all days: total cost and time watched per camera.
+    prisma.aiUsage.groupBy({ by: ["cameraId"], _sum: { estCostUsd: true, secondsOn: true } }),
   ]);
+  const totalOf = new Map(totals.map((t) => [t.cameraId, { costUsd: t._sum.estCostUsd ?? 0, seconds: t._sum.secondsOn ?? 0 }]));
   const { now, view } = buildView(cameras, master);
   const onCount = view.filter((v) => v.state === "on" || v.state === "starting").length;
   const classicOn = view.filter((v) => v.engine === "VIDEODB" && (v.state === "on" || v.state === "starting")).length;
@@ -171,6 +174,8 @@ async function CameraList() {
                             pictures: cam.aiUsage[0]?.aiCalls ?? 0,
                             skipped: cam.aiUsage[0]?.framesSkipped ?? 0,
                             costUsd: cam.aiUsage[0]?.estCostUsd ?? 0,
+                            totalCostUsd: totalOf.get(cam.id)?.costUsd ?? 0,
+                            totalSeconds: totalOf.get(cam.id)?.seconds ?? 0,
                           }
                         : null
                     }

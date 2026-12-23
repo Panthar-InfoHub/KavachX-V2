@@ -16,7 +16,8 @@ export function CameraControls(props: {
   aiState: AiState;
   aiError: string | null;
   onAt: string | null; // ISO time the current session started
-  today: { pictures: number; skipped: number; costUsd: number } | null;
+  /** New engine only: today's numbers + everything since the camera first ran on it. */
+  today: { pictures: number; skipped: number; costUsd: number; totalCostUsd: number; totalSeconds: number } | null;
 }) {
   const { cameraId, aiState, onAt, engine } = props;
   const classic = engine === "VIDEODB";
@@ -84,7 +85,7 @@ export function CameraControls(props: {
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0 text-sm">
           {props.today ? (
-            <dl className="flex gap-6">
+            <dl className="flex flex-wrap gap-x-6 gap-y-2">
               <div>
                 <dt className="text-xs text-subtle">Pictures today</dt>
                 <dd className="text-fg tabular">
@@ -95,6 +96,13 @@ export function CameraControls(props: {
               <div>
                 <dt className="text-xs text-subtle">Cost today</dt>
                 <dd className="text-fg tabular">${props.today.costUsd.toFixed(2)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-subtle">Total</dt>
+                <dd className="text-fg tabular">
+                  ${props.today.totalCostUsd.toFixed(2)}
+                  <span className="text-subtle"> · {formatHours(props.today.totalSeconds)}</span>
+                </dd>
               </div>
             </dl>
           ) : running ? (
@@ -151,6 +159,13 @@ export function CameraControls(props: {
       )}
     </div>
   );
+}
+
+/** Time watched: "45 min", "2.5 h", "21 h". */
+function formatHours(seconds: number) {
+  if (seconds < 3600) return `${Math.round(seconds / 60)} min`;
+  const h = seconds / 3600;
+  return `${h < 10 ? h.toFixed(1) : Math.round(h)} h`;
 }
 
 function formatDuration(ms: number) {

@@ -17,9 +17,32 @@ const THINKING: Record<string, ThinkingLevel> = {
   high: ThinkingLevel.HIGH,
 };
 
+/** Per-run overrides (the benchmark tries several); the watcher uses the settings defaults. */
+export type GeminiOptions = {
+  model?: string;
+  resolution?: string; // low | medium | high
+  thinking?: string; // minimal | low | medium | high
+  short?: boolean; // one-sentence description
+  priceInPerM?: number;
+  priceOutPerM?: number;
+};
+
 export class GeminiProvider implements VisionProvider {
-  readonly model = settings.aiModel;
+  readonly model: string;
   private readonly ai = googleAi;
+  private readonly o: Required<GeminiOptions>;
+
+  constructor(options: GeminiOptions = {}) {
+    this.o = {
+      model: options.model ?? settings.aiModel,
+      resolution: options.resolution ?? settings.aiMediaResolution,
+      thinking: options.thinking ?? settings.aiThinking,
+      short: options.short ?? settings.aiShortAnswer,
+      priceInPerM: options.priceInPerM ?? settings.aiPriceInputPerM,
+      priceOutPerM: options.priceOutPerM ?? settings.aiPriceOutputPerM,
+    };
+    this.model = this.o.model;
+  }
 
   async describe(input: DescribeInput): Promise<DescribeResult> {
     try {
@@ -42,7 +65,7 @@ export class GeminiProvider implements VisionProvider {
           role: "user",
           parts: [
             { inlineData: { mimeType: "image/jpeg", data: input.jpeg.toString("base64") } },
-            { text: userPrompt(input.instructions, input.rules) },
+            { text: userPrompt(input.instructions, input.rules, this.o.short) },
           ],
         },
       ],
@@ -50,8 +73,8 @@ export class GeminiProvider implements VisionProvider {
         systemInstruction: SYSTEM_PROMPT,
         responseMimeType: "application/json",
         responseJsonSchema: sceneJsonSchema,
-        mediaResolution: RESOLUTION[settings.aiMediaResolution] ?? MediaResolution.MEDIA_RESOLUTION_MEDIUM,
-        thinkingConfig: { thinkingLevel: THINKING[settings.aiThinking] ?? ThinkingLevel.MINIMAL },
+        mediaResolution: RESOLUTION[this.o.resolution] ?? MediaResolution.MEDIA_RESOLUTION_MEDIUM,
+        thinkingConfig: { thinkingLevel: THINKING[this.o.thinking] ?? ThinkingLevel.MINIMAL },
         maxOutputTokens: 1000,
         abortSignal: AbortSignal.timeout(settings.aiTimeoutMs),
       },
@@ -66,7 +89,7 @@ export class GeminiProvider implements VisionProvider {
     // Thinking tokens are billed as output.
     const outputTokens = (u?.candidatesTokenCount ?? 0) + (u?.thoughtsTokenCount ?? 0);
     const costUsd =
-      (inputTokens * settings.aiPriceInputPerM + outputTokens * settings.aiPriceOutputPerM) / 1_000_000;
+      (inputTokens * this.o.priceInPerM + outputTokens * this.o.priceOutPerM) / 1_000_000;
 
     return { scene, model: this.model, inputTokens, outputTokens, costUsd, ms: Date.now() - started };
   }

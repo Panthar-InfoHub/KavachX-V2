@@ -227,6 +227,8 @@ model AiUsage {
   inputTokens   Int      @default(0)
   outputTokens  Int      @default(0)
   estCostUsd    Float    @default(0)
+  /// Seconds the watcher actually watched this camera that day (pictures × picture interval).
+  secondsOn     Int      @default(0)
   updatedAt     DateTime @updatedAt
 
   @@unique([cameraId, date])

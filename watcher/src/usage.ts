@@ -3,7 +3,7 @@ import type { UsageOut } from "./app-api.ts";
 
 type Counts = Omit<UsageOut, "cameraId">;
 
-const zero = (): Counts => ({ framesSeen: 0, framesSkipped: 0, aiCalls: 0, inputTokens: 0, outputTokens: 0, estCostUsd: 0 });
+const zero = (): Counts => ({ framesSeen: 0, framesSkipped: 0, aiCalls: 0, inputTokens: 0, outputTokens: 0, estCostUsd: 0, secondsOn: 0 });
 
 const pending = new Map<string, Counts>();
 const today = new Map<string, { day: string; calls: number }>();

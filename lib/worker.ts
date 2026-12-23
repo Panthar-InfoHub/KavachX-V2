@@ -253,6 +253,8 @@ export const heartbeatBody = z.object({
         inputTokens: count,
         outputTokens: count,
         estCostUsd: z.number().min(0).max(1000).default(0),
+        /** Seconds the camera was actually watched since the last heartbeat. */
+        secondsOn: count,
       })
     )
     .max(100),
@@ -282,7 +284,7 @@ export async function recordHeartbeat(body: z.infer<typeof heartbeatBody>) {
   await Promise.all(
     body.cameras
       .filter((c) => known.has(c.cameraId))
-      .filter((c) => c.framesSeen || c.framesSkipped || c.aiCalls || c.inputTokens || c.outputTokens || c.estCostUsd)
+      .filter((c) => c.framesSeen || c.framesSkipped || c.aiCalls || c.inputTokens || c.outputTokens || c.estCostUsd || c.secondsOn)
       .map((c) => addUsage(c, date))
   );
   return { cameras: seen };
@@ -297,6 +299,7 @@ async function addUsage(c: z.infer<typeof heartbeatBody>["cameras"][number], dat
     inputTokens: { increment: c.inputTokens },
     outputTokens: { increment: c.outputTokens },
     estCostUsd: { increment: c.estCostUsd },
+    secondsOn: { increment: c.secondsOn },
   };
   if (await prisma.aiUsage.findUnique({ where, select: { id: true } })) {
     await prisma.aiUsage.update({ where, data: inc });
@@ -313,6 +316,7 @@ async function addUsage(c: z.infer<typeof heartbeatBody>["cameras"][number], dat
         inputTokens: c.inputTokens,
         outputTokens: c.outputTokens,
         estCostUsd: c.estCostUsd,
+        secondsOn: c.secondsOn,
       },
     });
   } catch {

@@ -26,8 +26,8 @@ const MAX_SECONDS = 10 * 60;
 const VIDEO_PIECES_ORIGIN = "https://rt.cdn.videodb.io";
 
 type Search = { stream?: string; cam?: string; start?: string; end?: string; alert?: string };
-/** How far back the VM keeps its recording (hours). Change when the VM keeps 48 h. */
-const RECORDING_HOURS = Number(process.env.RECORDING_HOURS) || 6;
+/** How far back the VM keeps its recording (hours): MediaMTX recordDeleteAfter 48h since 23 Dec. */
+const RECORDING_HOURS = Number(process.env.RECORDING_HOURS) || 48;
 /** saved: playing the MP4 from R2 (true) or the AI service's stream (false).
  *  cover: hide the classic AI service's watermark (watcher clips have none). */
 type Clip = { src: string; cameraName: string; start: Date; end: Date; saved: boolean; cover: boolean };

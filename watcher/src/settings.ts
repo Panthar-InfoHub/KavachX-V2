@@ -56,6 +56,8 @@ export const settings = {
   aiMediaResolution: str("AI_MEDIA_RESOLUTION", "medium"),
   /** minimal | low | medium | high */
   aiThinking: str("AI_THINKING", "minimal"),
+  /** AI_SHORT_ANSWER=1: one-sentence descriptions (cheaper; Phase 8 benchmark decides). */
+  aiShortAnswer: process.env.AI_SHORT_ANSWER === "1",
   aiTimeoutMs: num("AI_TIMEOUT_MS", 20_000),
   /** USD per 1 million tokens (check the provider's price page when changing models). */
   aiPriceInputPerM: num("AI_PRICE_INPUT_PER_M", 0.25),

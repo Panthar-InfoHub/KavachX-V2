@@ -53,7 +53,7 @@ export class CameraWorker {
   }
 
   private async onFrame(jpeg: Buffer, at: Date) {
-    usage.add(this.cfg.id, { framesSeen: 1 });
+    usage.add(this.cfg.id, { framesSeen: 1, secondsOn: settings.frameIntervalS });
     if (this.busy) {
       usage.add(this.cfg.id, { framesSkipped: 1 }); // still waiting for the last AI answer
       return;
