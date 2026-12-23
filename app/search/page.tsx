@@ -217,7 +217,8 @@ async function Results({ sp, q }: { sp: Search; q: string }) {
             <Link
               href={
                 h.kind === "watcher"
-                  ? `/clip?cam=${h.cameraId}&start=${Math.floor(h.start)}&end=${Math.ceil(h.end)}`
+                  ? // 30 s around the best-matching picture (the clip page adds 5 s each side)
+                    `/clip?cam=${h.cameraId}&start=${Math.floor((h.bestAt ?? h.start) - 10)}&end=${Math.ceil((h.bestAt ?? h.start) + 10)}`
                   : `/clip?stream=${h.streamId}&start=${Math.floor(h.start)}&end=${Math.ceil(h.end)}`
               }
               className={`${button.small} shrink-0 self-start`}

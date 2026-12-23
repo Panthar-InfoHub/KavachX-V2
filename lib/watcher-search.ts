@@ -13,6 +13,7 @@ export interface Moment {
   end: number; // unix seconds (last matching picture)
   text: string; // best-matching description in the moment
   score: number; // 0–1, higher = closer in meaning
+  bestAt: number; // unix seconds of the best-matching picture (the clip is cut around it)
 }
 
 /** Nearest descriptions fetched before grouping. */
@@ -63,9 +64,10 @@ export async function searchDescriptions(opts: {
       if (score > last.score) {
         last.score = score;
         last.text = h.text;
+        last.bestAt = t;
       }
     } else {
-      moments.push({ cameraId: h.cameraId, cameraName: names.get(h.cameraId) ?? "Camera", start: t, end: t, text: h.text, score });
+      moments.push({ cameraId: h.cameraId, cameraName: names.get(h.cameraId) ?? "Camera", start: t, end: t, text: h.text, score, bestAt: t });
     }
   }
   return moments.sort((a, b) => b.score - a.score);

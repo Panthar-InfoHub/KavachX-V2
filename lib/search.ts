@@ -17,6 +17,8 @@ export interface Hit {
   end: number;
   text: string;
   score: number | null;
+  /** New engine: the best-matching picture (unix s); Play clip shows 30 s around it. */
+  bestAt?: number;
 }
 
 /** How many results to ask VideoDB for before filtering by time and paging. */
@@ -58,6 +60,7 @@ export async function runSearch(opts: {
     end: m.end,
     text: m.text,
     score: m.score,
+    bestAt: m.bestAt,
   }));
   return [...ownHits, ...classic].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)); // best match first
 }
