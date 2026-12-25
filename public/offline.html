@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1e3d">
+<title>No internet, Kavach X</title>
+<style>
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; box-sizing: border-box; padding: 32px 24px; display: flex; flex-direction: column; background: #0f1e3d; color: #eef2fa; font: 18px/1.5 system-ui, sans-serif; }
+  img { width: 148px; height: auto; }
+  main { margin: auto 0; max-width: 26rem; }
+  h1 { font-size: 28px; line-height: 1.2; margin: 0; }
+  p { color: #a8b6d1; margin: 16px 0 24px; }
+  button { font: inherit; font-weight: 600; height: 48px; padding: 0 24px; border: 0; border-radius: 8px; background: #eef2fa; color: #0f1e3d; cursor: pointer; }
+  button:focus-visible { outline: 2px solid #8fb3f7; outline-offset: 3px; }
+</style>
+</head>
+<body>
+<img src="/kairos-logo.png" alt="Kairos">
+<main>
+  <h1>You're offline</h1>
+  <p>Kavach X needs the internet to show your cameras. This page opens again by itself when you're back online.</p>
+  <button type="button" onclick="location.reload()">Try again</button>
+</main>
+<script>addEventListener("online", () => location.reload());</script>
+</body>
+</html>

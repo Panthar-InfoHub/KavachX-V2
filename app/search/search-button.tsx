@@ -8,7 +8,7 @@ import { button } from "../ui";
 export function SearchButton() {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" disabled={pending} className={`${button.primary} disabled:cursor-wait sm:w-32`}>
+    <button type="submit" disabled={pending} className={`${button.primary} disabled:cursor-wait h-12! shrink-0 sm:w-32`}>
       {pending && <Loader2 size={16} aria-hidden className="animate-spin" />}
       {pending ? "Searching…" : "Search"}
     </button>

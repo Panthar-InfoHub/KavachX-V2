@@ -12,6 +12,7 @@ import { brand, getClip } from "@/lib/videodb";
 import { findSearchClip, saveAlertClip, saveSearchClip, storedClipUrl, videoLink } from "@/lib/clip-store";
 import { BackButton, ClipMessage, ClipPlayer } from "./player";
 import { clipOnVm } from "@/lib/vm-worker";
+import { clockSeconds, fullDate } from "@/lib/when";
 import { WATCHER_CLIP_DAYS } from "@/lib/worker";
 
 export const metadata = { title: "Clip · Kavach X" };
@@ -30,7 +31,7 @@ type Search = { stream?: string; cam?: string; start?: string; end?: string; ale
 const RECORDING_HOURS = Number(process.env.RECORDING_HOURS) || 48;
 /** saved: playing the MP4 from R2 (true) or the AI service's stream (false).
  *  cover: hide the classic AI service's watermark (watcher clips have none). */
-type Clip = { src: string; cameraName: string; start: Date; end: Date; saved: boolean; cover: boolean };
+type Clip = { src: string; cameraName: string; start: Date; end: Date; saved: boolean; cover: boolean; what?: { rule: string; reason: string } };
 
 export default function ClipPage(props: PageProps<"/clip">) {
   return (
@@ -67,22 +68,33 @@ async function ClipContent({ searchParams }: { searchParams: PageProps<"/clip">[
       title={clip.cameraName}
       subtitle={timeRange(clip.start, clip.end)}
       fallback={fallback}
+      what={clip.what}
       body={<ClipPlayer src={clip.src} cover={clip.cover} />}
     />
   );
 }
 
-function Frame(props: { title: string; subtitle?: string; fallback: string; body: React.ReactNode }) {
+function Frame(props: { title: string; subtitle?: string; fallback: string; what?: Clip["what"]; body: React.ReactNode }) {
   return (
-    <div className="mx-auto max-w-3xl">
-      <div className="mb-6 flex items-start justify-between gap-4">
-        <div>
+    <div>
+      <div className="mb-6">
+        <BackButton fallback={props.fallback} />
+      </div>
+      {/* Wide screens: player left, details right. Phones and tablets: name, player, then why the alert was raised. */}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,704px)_minmax(16rem,1fr)] xl:grid-rows-[auto_1fr] xl:gap-x-8">
+        <div className="xl:col-start-2">
           <h1 className="text-xl capitalize text-fg sm:text-2xl">{props.title}</h1>
           {props.subtitle && <p className="mt-2 text-sm text-muted tabular">{props.subtitle}</p>}
         </div>
-        <BackButton fallback={props.fallback} />
+        <div className="min-w-0 xl:col-start-1 xl:row-span-2 xl:row-start-1">{props.body}</div>
+        {props.what && (
+          <div className="border-t border-line pt-6 xl:col-start-2">
+            {/* The rule, and what the AI said it saw. */}
+            <h2 className="text-lg text-fg first-letter:uppercase">{props.what.rule}</h2>
+            <p className="mt-3 text-base text-muted">{props.what.reason}</p>
+          </div>
+        )}
       </div>
-      {props.body}
     </div>
   );
 }
@@ -90,10 +102,15 @@ function Frame(props: { title: string; subtitle?: string; fallback: string; body
 async function fromAlert(alertId: string): Promise<Clip> {
   const alert = await prisma.alert.findUnique({
     where: { id: alertId },
-    include: { camera: true, storedClip: true },
+    include: { camera: true, storedClip: true, rule: { select: { textAsTyped: true } } },
   });
   if (!alert) throw new Error("This alert was not found.");
-  const base = { cameraName: alert.camera.name, start: alert.startTime, end: alert.endTime };
+  const base = {
+    cameraName: alert.camera.name,
+    start: alert.startTime,
+    end: alert.endTime,
+    what: { rule: alert.rule?.textAsTyped ?? "Rule alert", reason: alert.reason },
+  };
 
   if (alert.storedClip) {
     const clip = alert.storedClip;
@@ -198,7 +215,5 @@ async function fromSearch(sp: Search): Promise<Clip> {
 }
 
 function timeRange(start: Date, end: Date): string {
-  const day = start.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" });
-  const t = (d: Date) => d.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", timeStyle: "medium" });
-  return `${day} · ${t(start)} – ${t(end)}`;
+  return `${fullDate(start)}, ${clockSeconds(start)} to ${clockSeconds(end)}`;
 }

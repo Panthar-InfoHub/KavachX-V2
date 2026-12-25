@@ -33,25 +33,29 @@ async function SettingsContent() {
   ]);
 
   return (
-    <div className="space-y-8">
-      <section aria-labelledby="engine-title" className={`${card} p-4 sm:p-6`}>
-        <h2 id="engine-title" className="text-lg text-fg">
-          AI engine
-        </h2>
-        <p className="mb-6 mt-1 text-sm text-muted">For every camera set to &ldquo;Follow Settings&rdquo;.</p>
+    <div className={`${card} divide-y divide-line px-4 sm:px-6`}>
+      <section aria-labelledby="engine-title" className="grid gap-6 py-8 lg:grid-cols-[256px_1fr] lg:gap-12">
+        <div>
+          <h2 id="engine-title" className="text-lg text-fg">
+            AI engine
+          </h2>
+          <p className="mt-2 text-sm text-muted">For every camera set to &ldquo;Follow Settings&rdquo;.</p>
+        </div>
         <MasterSwitch current={master} />
       </section>
 
-      <section aria-labelledby="cameras-title" className={`${card} p-4 sm:p-6`}>
-        <h2 id="cameras-title" className="text-lg text-fg">
-          Cameras
-        </h2>
-        <p className="mb-4 mt-1 text-sm text-muted">Change a single camera on the Cameras page.</p>
+      <section aria-labelledby="cameras-title" className="grid gap-6 py-8 lg:grid-cols-[256px_1fr] lg:gap-12">
+        <div>
+          <h2 id="cameras-title" className="text-lg text-fg">
+            Cameras
+          </h2>
+          <p className="mt-2 text-sm text-muted">To change one camera, open its details on the Cameras page.</p>
+        </div>
         <ul className="divide-y divide-line">
           {cameras.map((c) => {
             const engine = effectiveEngine(c, master);
             return (
-              <li key={c.id} className="flex items-center justify-between gap-4 py-3">
+              <li key={c.id} className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
                 <span className="min-w-0 truncate text-sm capitalize text-fg">{c.name}</span>
                 <span className="flex shrink-0 items-center gap-2">
                   <span className="text-xs text-subtle">

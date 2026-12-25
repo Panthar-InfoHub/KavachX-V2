@@ -14,7 +14,7 @@ export function RefreshCreditButton() {
       onClick={() => startTransition(() => refreshCreditAction())}
       title="Refresh AI credit"
       aria-label="Refresh AI credit"
-      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-button text-subtle transition-colors hover:bg-sunken hover:text-fg disabled:cursor-wait"
+      className="inline-flex h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11 shrink-0 items-center justify-center rounded-button text-subtle transition-colors hover:bg-sunken hover:text-fg disabled:cursor-wait"
     >
       <RotateCw size={16} aria-hidden className={pending ? "animate-spin" : ""} />
     </button>

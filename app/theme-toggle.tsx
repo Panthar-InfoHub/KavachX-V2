@@ -1,13 +1,13 @@
 "use client";
 
-// Dark is the default; this switches to light and remembers the choice in this browser.
+// Light is the default; this switches to dark and remembers the choice in this browser.
 import { useSyncExternalStore } from "react";
 import { Moon, Sun } from "lucide-react";
 
 type Theme = "dark" | "light";
 
 function read(): Theme {
-  return document.documentElement.dataset.theme === "light" ? "light" : "dark";
+  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 }
 
 function subscribe(onChange: () => void) {
@@ -17,11 +17,11 @@ function subscribe(onChange: () => void) {
 }
 
 export function ThemeToggle() {
-  const theme = useSyncExternalStore(subscribe, read, () => "dark" as Theme);
+  const theme = useSyncExternalStore(subscribe, read, () => "light" as Theme);
   const next: Theme = theme === "dark" ? "light" : "dark";
 
   function toggle() {
-    if (next === "light") document.documentElement.dataset.theme = "light";
+    if (next === "dark") document.documentElement.dataset.theme = "dark";
     else delete document.documentElement.dataset.theme;
     try {
       localStorage.setItem("theme", next);
@@ -36,9 +36,9 @@ export function ThemeToggle() {
       onClick={toggle}
       aria-label={`Switch to ${next} theme`}
       title={`Switch to ${next} theme`}
-      className="inline-flex h-8 w-8 items-center justify-center rounded-button text-muted transition-colors hover:bg-sunken hover:text-fg"
+      className="inline-flex h-11 w-11 items-center justify-center lg:h-8 lg:w-8 rounded-button text-rail-muted transition-colors hover:bg-rail-raised hover:text-rail-fg"
     >
-      {theme === "dark" ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
+      {theme === "dark" ? <Sun size={20} aria-hidden /> : <Moon size={20} aria-hidden />}
     </button>
   );
 }

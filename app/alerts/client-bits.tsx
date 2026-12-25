@@ -37,54 +37,87 @@ export function AutoRefresh({ latestId, seconds = 10 }: { latestId: string | nul
   return null;
 }
 
-/** Filter chip: lights up the moment it's clicked, with a pulse until the list arrives. */
-export function Chip({ href, on, children }: { href: string; on: boolean; children: React.ReactNode }) {
+/** Review tab with its count: lights up the moment it's clicked, with a spinner until the list arrives. */
+export function Tab({ href, on, count, children }: { href: string; on: boolean; count: number; children: React.ReactNode }) {
   return (
-    <Link href={href} scroll={false} className="contents">
-      <ChipBody on={on}>{children}</ChipBody>
+    <Link
+      href={href}
+      scroll={false}
+      aria-current={on ? "true" : undefined}
+      className="flex-auto focus-visible:-outline-offset-2 md:flex-none"
+    >
+      <TabBody on={on} count={count}>
+        {children}
+      </TabBody>
     </Link>
   );
 }
 
-function ChipBody({ on, children }: { on: boolean; children: React.ReactNode }) {
+function TabBody({ on, count, children }: { on: boolean; count: number; children: React.ReactNode }) {
   const { pending } = useLinkStatus();
-  const lit = on || pending;
   return (
     <span
-      className={`inline-flex h-8 items-center gap-2 rounded-full border px-3 text-xs transition-colors ${
-        lit
-          ? "border-accent bg-accent-soft font-medium text-accent-text"
-          : "border-line text-muted hover:border-line-strong hover:text-fg"
+      className={`flex h-14 flex-col items-center justify-center whitespace-nowrap rounded-button border px-1 text-xs transition-colors md:h-10 md:flex-row md:gap-2 md:rounded-none md:border-x-0 md:border-b-2 md:border-t-0 md:bg-transparent md:px-0 md:text-sm md:pointer-coarse:h-12 ${
+        on || pending
+          ? "border-line-strong bg-raised font-medium text-fg md:border-accent"
+          : "border-transparent text-muted hover:text-fg"
       }`}
     >
       {children}
-      {pending && <Loader2 size={12} aria-hidden className="animate-spin" />}
+      <span className="flex h-5 items-center text-xs text-muted tabular">
+        {pending ? <Loader2 size={12} aria-hidden className="animate-spin" /> : count}
+      </span>
     </span>
+  );
+}
+
+/** Drop-down filter: picking an option opens that option's address. */
+export function FilterSelect(props: {
+  label: string;
+  value: string;
+  options: { value: string; label: string; href: string }[];
+}) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [shown, setShown] = useOptimistic(props.value);
+  return (
+    <select
+      aria-label={props.label}
+      aria-busy={pending}
+      value={shown}
+      onChange={(e) => {
+        const next = props.options.find((o) => o.value === e.target.value);
+        if (!next) return;
+        startTransition(() => {
+          setShown(next.value);
+          router.push(next.href, { scroll: false });
+        });
+      }}
+      className={`h-10 min-w-0 flex-1 md:h-8 md:flex-initial rounded-button border border-line-strong bg-raised px-2 text-xs pointer-coarse:h-11 pointer-coarse:flex-1 pointer-coarse:text-sm capitalize text-fg hover:border-subtle ${
+        pending ? "opacity-50" : ""
+      }`}
+    >
+      {props.options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </select>
   );
 }
 
 type Review = "unreviewed" | "correct" | "false_alarm";
 
-const reviewLook: Record<Review, { text: string; tag: string; icon: React.ReactNode }> = {
-  unreviewed: { text: "To be reviewed", tag: tag.warning, icon: null },
+const verdictLook: Record<Exclude<Review, "unreviewed">, { text: string; tag: string; icon: React.ReactNode }> = {
   correct: { text: "Correct", tag: tag.success, icon: <Check size={12} aria-hidden /> },
   false_alarm: { text: "False alarm", tag: tag.danger, icon: <X size={12} aria-hidden /> },
 };
 
 /**
- * One alert. Rule alerts show their review as a tag at the top:
- * "To be reviewed" + the two buttons, or — once a verdict is given — the verdict tag
- * with a small button beside it to change to the other verdict.
+ * One rule alert: the picture first, then what happened. Asks "Was this right?" until a verdict is given;
+ * then the verdict shows, with a small button to change to the other one.
  */
-export function AlertCard(props: {
-  alertId: string;
-  review: Review;
-  sop: boolean;
-  typeBadge: React.ReactNode;
-  title: string;
-  aside: React.ReactNode;
-  children: React.ReactNode;
-}) {
+export function AlertCard(props: { alertId: string; review: Review; picture: React.ReactNode; children: React.ReactNode }) {
   const [, startTransition] = useTransition();
   // The verdict shows the moment you click; the save happens in the background.
   const [shown, setShown] = useOptimistic<Review>(props.review);
@@ -94,22 +127,28 @@ export function AlertCard(props: {
       await reviewAlertAction(props.alertId, r);
     });
 
-  const look = reviewLook[shown];
-
   return (
-    <li className={`${card} p-4 sm:p-6`}>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            {props.typeBadge}
-            {props.sop && (
-              <span className={look.tag}>
-                {look.icon}
-                {look.text}
+    <li className={`${card} flex flex-col overflow-hidden`}>
+      {props.picture}
+      <div className="flex flex-1 flex-col p-4">
+        {props.children}
+        <div className="mt-auto flex min-h-12 flex-wrap items-center gap-2 pt-4">
+          {shown === "unreviewed" ? (
+            <>
+              <span className="w-full text-xs text-muted">Was this right?</span>
+              <button type="button" onClick={() => give("correct")} className={`${button.small} flex-1`}>
+                <Check size={12} aria-hidden className="text-success" /> Correct
+              </button>
+              <button type="button" onClick={() => give("false_alarm")} className={`${button.small} flex-1`}>
+                <X size={12} aria-hidden className="text-danger" /> False alarm
+              </button>
+            </>
+          ) : (
+            <>
+              <span className={`${verdictLook[shown].tag} mr-auto`}>
+                {verdictLook[shown].icon}
+                {verdictLook[shown].text}
               </span>
-            )}
-            {/* Verdict given: offer the other one beside the tag, in case it was the wrong click. */}
-            {props.sop && shown !== "unreviewed" && (
               <button
                 type="button"
                 onClick={() => give(shown === "correct" ? "false_alarm" : "correct")}
@@ -117,24 +156,10 @@ export function AlertCard(props: {
               >
                 {shown === "correct" ? "Change to false alarm" : "Change to correct"}
               </button>
-            )}
-          </div>
-          <p className="mt-2 text-base font-medium text-fg">{props.title}</p>
-          {props.children}
+            </>
+          )}
         </div>
-        {props.aside}
       </div>
-      {props.sop && shown === "unreviewed" && (
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4">
-          <span className="mr-2 text-xs text-subtle">Was this alert right?</span>
-          <button type="button" onClick={() => give("correct")} className={button.small}>
-            <Check size={12} aria-hidden className="text-success" /> Correct
-          </button>
-          <button type="button" onClick={() => give("false_alarm")} className={button.small}>
-            <X size={12} aria-hidden className="text-danger" /> False alarm
-          </button>
-        </div>
-      )}
     </li>
   );
 }

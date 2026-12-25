@@ -90,7 +90,7 @@ export function RuleForm({ cameras }: { cameras: { id: string; name: string }[] 
             <button
               type="button"
               onClick={() => setText(ex)}
-              className="inline-flex h-8 items-center rounded-full border border-line px-3 text-xs text-muted transition-colors hover:border-line-strong hover:text-fg"
+              className="inline-flex min-h-8 pointer-coarse:min-h-11 items-center rounded-full py-1 text-left border border-line px-3 text-xs text-muted transition-colors hover:border-line-strong hover:text-fg"
             >
               {ex}
             </button>

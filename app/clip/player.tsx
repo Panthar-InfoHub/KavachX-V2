@@ -92,7 +92,7 @@ export function ClipPlayer({ src, cover = true }: { src: string; cover?: boolean
   return (
     <div
       ref={box}
-      className="overflow-hidden rounded-card border border-line bg-video shadow-card [&:fullscreen]:flex [&:fullscreen]:flex-col [&:fullscreen]:justify-center [&:fullscreen]:rounded-none [&:fullscreen]:border-0"
+      className="overflow-hidden rounded-card border border-line bg-video [&:fullscreen]:flex [&:fullscreen]:flex-col [&:fullscreen]:justify-center [&:fullscreen]:rounded-none [&:fullscreen]:border-0"
     >
       {/* The frame keeps the camera's 704×576 shape, so the logo's % position always matches the picture. */}
       <div className="relative mx-auto aspect-[704/576] w-full max-w-[calc((100vh-4rem)*704/576)]">
@@ -148,7 +148,7 @@ export function ClipPlayer({ src, cover = true }: { src: string; cover?: boolean
           type="button"
           onClick={toggle}
           aria-label={playing ? "Pause" : "Play"}
-          className={`${button.primary} h-10 w-10 shrink-0 px-0`}
+          className={`${button.primary} h-10 w-10 pointer-coarse:h-11 pointer-coarse:w-11 shrink-0 px-0!`}
         >
           {playing ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />}
         </button>
@@ -175,7 +175,7 @@ export function ClipPlayer({ src, cover = true }: { src: string; cover?: boolean
           onClick={fullscreen}
           aria-label={isFull ? "Exit full screen" : "Full screen"}
           title={isFull ? "Exit full screen" : "Full screen"}
-          className={`${button.small} h-10 w-10 shrink-0 px-0`}
+          className={`${button.small} h-10 w-10 pointer-coarse:h-11 pointer-coarse:w-11 shrink-0 px-0!`}
         >
           {isFull ? <Minimize size={16} aria-hidden /> : <Maximize size={16} aria-hidden />}
         </button>
@@ -205,7 +205,7 @@ export function BackButton({ fallback }: { fallback: string }) {
     <button
       type="button"
       onClick={() => (window.history.length > 1 ? router.back() : router.push(fallback))}
-      className={button.secondary}
+      className={button.small}
     >
       <ArrowLeft size={16} aria-hidden /> Back
     </button>

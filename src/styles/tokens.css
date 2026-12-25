@@ -1,90 +1,103 @@
 /*
- * Kairos design tokens — the ONLY place colour values live.
+ * Kairos design tokens: the ONLY place colour values live.
  * Components use them through Tailwind names (bg-surface, text-muted, bg-accent …),
  * mapped in app/globals.css. Never hardcode a hex value anywhere else.
  *
- * Dark is the default theme; <html data-theme="light"> switches to light.
- * One accent (muted indigo). Success / warning / danger are status signals only:
- * small dots, tags and messages — never buttons or decoration.
+ * Light is the default theme; <html data-theme="dark"> switches to dark.
+ * Navy = the product (menu, hero panels, buttons). Marigold = needs your attention (alerts, to review).
+ * Success / danger are status signals only: small dots, tags and messages.
  * Contrast checked against WCAG AA: text tokens ≥ 4.5:1 on bg and surface.
  */
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  /* Surfaces: page → card → raised (menus, inputs) → sunken (wells, video areas) */
-  --k-bg: #0b0c0f;
-  --k-surface: #121419;
-  --k-raised: #181b21;
-  --k-sunken: #08090b;
-  --k-overlay: rgb(11 12 15 / 0.85); /* sticky header */
+  /* Surfaces: page → panel → raised (inputs, buttons) → sunken (wells) */
+  --k-bg: #eef1f6;
+  --k-surface: #ffffff;
+  --k-raised: #ffffff;
+  --k-sunken: #e3e8f1;
+
+  /* The navy rail: menu and hero panels, dark in both themes */
+  --k-rail: #0f1e3d;
+  --k-rail-raised: #1d3159;
+  --k-rail-line: #2c4371;
+  --k-rail-fg: #eef2fa;
+  --k-rail-muted: #a8b6d1;
 
   /* Lines */
-  --k-border: #23262e;
-  --k-border-strong: #343843;
+  --k-border: #d7dee9;
+  --k-border-strong: #b0bccf;
 
   /* Text */
-  --k-fg: #eceef2;       /* headings, primary text — 16:1 */
-  --k-muted: #a4aab6;    /* body / secondary — 8:1 */
-  --k-subtle: #848b99;   /* labels, meta — 5.2:1 on surface */
+  --k-fg: #101b33;
+  --k-muted: #435069;
+  --k-subtle: #5a6780;
 
-  /* Accent: muted indigo */
-  --k-accent: #5a62d6;        /* primary button background (white text 5.3:1) */
-  --k-accent-hover: #6971e0;
-  --k-accent-active: #4d55c4;
+  /* Accent: a brighter blue from the same family as the rail */
+  --k-accent: #1f4b99;
+  --k-accent-hover: #193f82;
+  --k-accent-active: #14346c;
   --k-on-accent: #ffffff;
-  --k-accent-text: #a5abf6;   /* accent used as text/icon — 8:1 */
-  --k-accent-soft: rgb(90 98 214 / 0.16);
-  --k-focus: #8a91f0;
+  --k-accent-text: #1d4690;
+  --k-accent-soft: rgb(31 75 153 / 0.1);
+  --k-focus: #2f6bd0;
+
+  /* Marigold: needs your attention */
+  --k-mark: #f2a51d;
+  --k-on-mark: #101b33;
+
+  /* Chart bars (checked for colour-blind separation from the marigold) */
+  --k-chart: #2f6bd0;
 
   /* Status (signals only) */
-  --k-success: #5bd09a;
-  --k-success-soft: rgb(91 208 154 / 0.12);
-  --k-warning: #e6b450;
-  --k-warning-soft: rgb(230 180 80 / 0.12);
-  --k-danger: #f17c82;
-  --k-danger-soft: rgb(241 124 130 / 0.12);
+  --k-success: #17693f;
+  --k-success-soft: rgb(23 105 63 / 0.1);
+  --k-warning: #855400;
+  --k-warning-soft: rgb(242 165 29 / 0.18);
+  --k-danger: #b3302f;
+  --k-danger-soft: rgb(179 48 47 / 0.09);
 
   /* Video areas stay black in both themes (the picture is the content) */
   --k-video: #000000;
   --k-on-video: #ffffff;
-
-  --k-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
 }
 
-[data-theme="light"] {
-  color-scheme: light;
+[data-theme="dark"] {
+  color-scheme: dark;
 
-  --k-bg: #f6f7f9;
-  --k-surface: #ffffff;
-  --k-raised: #ffffff;
-  --k-sunken: #eef0f3;
-  --k-overlay: rgb(246 247 249 / 0.88);
+  /* Each layer is a clear step lighter: page → menu/hero → panel → raised */
+  --k-bg: #0a1122;
+  --k-surface: #141f39;
+  --k-raised: #1f2d4d;
+  --k-sunken: #0e172c;
 
-  --k-border: #e2e5ea;
-  --k-border-strong: #cdd2da;
+  --k-rail: #101a31;
+  --k-rail-raised: #22335a;
+  --k-rail-line: #2b3d66;
 
-  --k-fg: #14161b;       /* 17:1 */
-  --k-muted: #474e5c;    /* 8.4:1 */
-  --k-subtle: #636b7a;   /* 5.3:1 on white */
+  --k-border: #283859;
+  --k-border-strong: #445881;
 
-  --k-accent: #4c54c4;        /* white text 6.6:1 */
-  --k-accent-hover: #4248b3;
-  --k-accent-active: #3a40a0;
-  --k-on-accent: #ffffff;
-  --k-accent-text: #4148b5;   /* 7:1 on white */
-  --k-accent-soft: rgb(76 84 196 / 0.09);
-  --k-focus: #4c54c4;
+  --k-fg: #e9eef8;
+  --k-muted: #b3c0d8;
+  --k-subtle: #92a1bd;
 
-  --k-success: #11744a;
-  --k-success-soft: rgb(17 116 74 / 0.09);
-  --k-warning: #8a5d00;
-  --k-warning-soft: rgb(138 93 0 / 0.1);
-  --k-danger: #bb2d3b;
-  --k-danger-soft: rgb(187 45 59 / 0.08);
+  --k-accent: #3667c4;
+  --k-accent-hover: #3f72d2;
+  --k-accent-active: #2d58ab;
+  --k-accent-text: #a3c0f8;
+  --k-accent-soft: rgb(96 145 236 / 0.18);
+  --k-focus: #8fb3f7;
 
-  --k-video: #000000;
-  --k-on-video: #ffffff;
+  --k-mark: #d38a10;
 
-  --k-shadow: 0 1px 2px rgb(20 22 27 / 0.06);
+  --k-chart: #4a80e0;
+
+  --k-success: #6fd3a0;
+  --k-success-soft: rgb(111 211 160 / 0.13);
+  --k-warning: #f3bd5b;
+  --k-warning-soft: rgb(242 165 29 / 0.16);
+  --k-danger: #f58e8a;
+  --k-danger-soft: rgb(245 142 138 / 0.13);
 }

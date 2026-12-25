@@ -17,7 +17,13 @@ export function CameraControls(props: {
   aiError: string | null;
   onAt: string | null; // ISO time the current session started
   /** New engine only: today's numbers + everything since the camera first ran on it. */
-  today: { pictures: number; skipped: number; costUsd: number; totalCostUsd: number; totalSeconds: number } | null;
+  today: { costUsd: number; totalCostUsd: number; totalSeconds: number } | null;
+  /** Camera name and place (left of the switch). */
+  heading: React.ReactNode;
+  /** "AI on / Starting / Error / AI off". */
+  status: React.ReactNode;
+  /** What the camera sees. */
+  children: React.ReactNode;
 }) {
   const { cameraId, aiState, onAt, engine } = props;
   const classic = engine === "VIDEODB";
@@ -81,49 +87,12 @@ export function CameraControls(props: {
   const busy = pending || aiState === "starting";
 
   return (
-    <div className="mt-6 border-t border-line pt-4">
-      <div className="flex items-center justify-between gap-4">
-        <div className="min-w-0 text-sm">
-          {props.today ? (
-            <dl className="flex flex-wrap gap-x-6 gap-y-2">
-              <div>
-                <dt className="text-xs text-subtle">Pictures today</dt>
-                <dd className="text-fg tabular">
-                  {props.today.pictures}
-                  <span className="text-subtle"> · {props.today.skipped} skipped</span>
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-subtle">Cost today</dt>
-                <dd className="text-fg tabular">${props.today.costUsd.toFixed(2)}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-subtle">Total</dt>
-                <dd className="text-fg tabular">
-                  ${props.today.totalCostUsd.toFixed(2)}
-                  <span className="text-subtle"> · {formatHours(props.today.totalSeconds)}</span>
-                </dd>
-              </div>
-            </dl>
-          ) : running ? (
-            <dl className="flex gap-6">
-              <div>
-                <dt className="text-xs text-subtle">Running</dt>
-                <dd className="text-fg tabular">{formatDuration(elapsedMs)}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-subtle">Cost so far</dt>
-                <dd className="text-fg tabular">${cost.toFixed(2)}</dd>
-              </div>
-            </dl>
-          ) : (
-            <p className="text-subtle">AI is off — no cost</p>
-          )}
-        </div>
-
+    <>
+      <div className="flex items-start justify-between gap-4">
+        {props.heading}
         {/* The camera's primary control. */}
         <div className="flex shrink-0 items-center gap-3">
-          <span aria-hidden className="text-sm font-medium text-fg">AI</span>
+          {props.status}
           <button
             type="button"
             role="switch"
@@ -131,14 +100,14 @@ export function CameraControls(props: {
             aria-label={shownOn ? "Turn AI off" : "Turn AI on"}
             onClick={toggle}
             disabled={pending}
-            className={`relative inline-flex h-6 w-12 items-center rounded-full border transition-colors focus-visible:outline-offset-4 disabled:cursor-wait disabled:opacity-60 ${
+            className={`relative inline-flex h-6 w-12 before:absolute before:-inset-3 before:content-[''] items-center rounded-full border transition-colors focus-visible:outline-offset-4 disabled:cursor-wait disabled:opacity-60 ${
               shownOn
                 ? "border-accent bg-accent hover:bg-accent-hover"
                 : "border-line-strong bg-sunken hover:border-subtle"
             }`}
           >
             <span
-              className={`inline-block h-4 w-4 rounded-full shadow-card transition-transform ${
+              className={`inline-block h-4 w-4 rounded-full transition-transform ${
                 shownOn ? "translate-x-6 bg-on-accent" : "translate-x-1 bg-subtle"
               }`}
             />
@@ -157,6 +126,32 @@ export function CameraControls(props: {
           <ErrorNote>{shownError}</ErrorNote>
         </div>
       )}
+
+      {props.children}
+
+      {props.today ? (
+        <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+          <Fact name="Cost today">${props.today.costUsd.toFixed(2)}</Fact>
+          <Fact name="Total cost">${props.today.totalCostUsd.toFixed(2)}</Fact>
+          <Fact name="Watched">{formatHours(props.today.totalSeconds)}</Fact>
+        </dl>
+      ) : running ? (
+        <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+          <Fact name="Running">{formatDuration(elapsedMs)}</Fact>
+          <Fact name="Cost so far">${cost.toFixed(2)}</Fact>
+        </dl>
+      ) : (
+        <p className="mt-6 text-sm text-subtle">No cost while the AI is off</p>
+      )}
+    </>
+  );
+}
+
+function Fact({ name, children }: { name: string; children: React.ReactNode }) {
+  return (
+    <div className="flex gap-2">
+      <dt className="text-subtle">{name}</dt>
+      <dd className="font-medium text-fg tabular">{children}</dd>
     </div>
   );
 }

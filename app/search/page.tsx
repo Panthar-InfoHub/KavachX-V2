@@ -3,7 +3,8 @@ import Link from "next/link";
 import Form from "next/form";
 import { cacheLife } from "next/cache";
 import { ChevronLeft, ChevronRight, Loader2, Play, Search as SearchIcon } from "lucide-react";
-import { button, card, EmptyState, ErrorNote, field, label, PageHeader, Shimmer, tag } from "../ui";
+import { clock, dayLabel } from "@/lib/when";
+import { button, card, EmptyState, ErrorNote, field, fieldBase, label, PageHeader, Shimmer } from "../ui";
 import { SearchButton } from "./search-button";
 import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -32,8 +33,8 @@ export default function SearchPage(props: PageProps<"/search">) {
         title="Search"
         intro={
           <>
-            Ask in plain English to find past moments. Search reads the AI descriptions, so it covers the
-            times a camera&apos;s AI was on — and works even while cameras are off.
+            Describe a moment in plain English. Search covers the times a camera&apos;s AI was on, even if it is
+            off now.
           </>
         }
       />
@@ -60,9 +61,9 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
         <label htmlFor="q" className="sr-only">
           What are you looking for?
         </label>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <div className="relative flex-1">
-            <SearchIcon size={16} aria-hidden className="pointer-events-none absolute left-3 top-3 text-subtle" />
+        <div className="flex gap-3">
+          <div className="relative min-w-0 flex-1">
+            <SearchIcon size={16} aria-hidden className="pointer-events-none absolute left-4 top-4 text-subtle" />
             <input
               key={`q:${q}`}
               id="q"
@@ -70,14 +71,14 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
               defaultValue={q}
               autoComplete="off"
               placeholder="e.g. person standing at the reception desk"
-              className={`${field} pl-8`}
+              className={`h-12 ${fieldBase} pl-12 sm:text-base`}
               autoFocus
             />
           </div>
           <SearchButton />
         </div>
 
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
           <div>
             <label htmlFor="camera" className={label}>Camera</label>
             <select key={`camera:${sp.camera ?? ""}`} id="camera" name="camera" defaultValue={sp.camera ?? ""} className={`${field} capitalize`}>
@@ -103,21 +104,23 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
           </div>
         </div>
 
-        <div className="mt-6 border-t border-line pt-4">
-          <p className="mb-2 text-xs text-subtle">Try an example</p>
-          <ul className="flex flex-wrap gap-2">
-            {examples.map((ex) => (
-              <li key={ex}>
-                <Link
-                  href={`/search?q=${encodeURIComponent(ex)}`}
-                  className="inline-flex h-8 items-center rounded-full border border-line px-3 text-xs text-muted transition-colors hover:border-line-strong hover:text-fg"
-                >
-                  {ex}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
+        {!q && (
+          <div className="mt-6 border-t border-line pt-6">
+            <h2 className="font-sans text-sm font-medium tracking-normal text-fg">Not sure what to ask? Try one of these</h2>
+            <ul className="mt-3 flex flex-wrap gap-2">
+              {examples.map((ex) => (
+                <li key={ex}>
+                  <Link
+                    href={`/search?q=${encodeURIComponent(ex)}`}
+                    className="inline-flex min-h-10 items-center rounded-full py-2 bg-accent-soft px-4 text-sm text-accent-text transition-colors hover:bg-accent hover:text-on-accent"
+                  >
+                    {ex}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </Form>
 
       {q ? (
@@ -128,8 +131,7 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
               <p role="status" className="flex items-center gap-2 text-sm text-muted">
                 <Loader2 size={16} aria-hidden className="animate-spin" /> Searching…
               </p>
-              <Shimmer className="h-24" />
-              <Shimmer className="h-24" />
+              <Shimmer className="h-96" />
             </div>
           }
         >
@@ -180,6 +182,8 @@ async function Results({ sp, q }: { sp: Search; q: string }) {
     return `/search?${params.toString()}`;
   };
 
+  const now = new Date();
+
   if (hits.length === 0) {
     return (
       <div className="mt-8">
@@ -190,43 +194,41 @@ async function Results({ sp, q }: { sp: Search; q: string }) {
 
   return (
     <section aria-label="Results" className="mt-8">
-      <p className="mb-4 text-xs text-subtle">
-        {hits.length} matching moment{hits.length === 1 ? "" : "s"} · best match first
+      <p className="mb-4 text-sm text-muted">
+        {hits.length} matching moment{hits.length === 1 ? "" : "s"}, best match first
       </p>
-      <ol className="space-y-3">
-        {shown.map((h, i) => (
-          <li key={`${h.streamId}-${h.start}`} className={`${card} flex flex-col gap-4 p-4 sm:flex-row sm:items-start`}>
-            <span className="hidden w-6 shrink-0 pt-1 text-right text-xs text-subtle tabular sm:block">
-              {(page - 1) * PAGE_SIZE + i + 1}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-subtle">
-                <span className="font-medium capitalize text-fg">{h.cameraName}</span>
-                <span aria-hidden>·</span>
-                <span className="tabular">
-                  {new Date(h.start * 1000).toLocaleString("en-IN", {
-                    timeZone: "Asia/Kolkata",
-                    dateStyle: "medium",
-                    timeStyle: "medium",
-                  })}
-                </span>
-                {h.score != null && <span className={tag.neutral}>{Math.round(h.score * 100)}% match</span>}
-              </p>
-              <p className="mt-2 text-sm text-muted">{h.text}</p>
-            </div>
-            <Link
-              href={
-                h.kind === "watcher"
-                  ? // 30 s around the best-matching picture (the clip page adds 5 s each side)
-                    `/clip?cam=${h.cameraId}&start=${Math.floor((h.bestAt ?? h.start) - 10)}&end=${Math.ceil((h.bestAt ?? h.start) + 10)}`
-                  : `/clip?stream=${h.streamId}&start=${Math.floor(h.start)}&end=${Math.ceil(h.end)}`
-              }
-              className={`${button.small} shrink-0 self-start`}
+      <ol className={`${card} divide-y divide-line`}>
+        {shown.map((h) => {
+          const at = new Date(h.start * 1000);
+          return (
+            <li
+              key={`${h.streamId}-${h.start}`}
+              className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:justify-between sm:gap-8 sm:p-6"
             >
-              <Play size={12} aria-hidden /> Play clip
-            </Link>
-          </li>
-        ))}
+              <div className="min-w-0 max-w-3xl">
+                <p className="text-base text-fg">{h.text}</p>
+                <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+                  <span className="font-medium text-fg tabular">
+                    {dayLabel(at, now)} at {clock(at)}
+                  </span>
+                  <span className="capitalize">{h.cameraName}</span>
+                  {h.score != null && <span className="tabular">{Math.round(h.score * 100)}% match</span>}
+                </p>
+              </div>
+              <Link
+                href={
+                  h.kind === "watcher"
+                    ? // 30 s around the best-matching picture (the clip page adds 5 s each side)
+                      `/clip?cam=${h.cameraId}&start=${Math.floor((h.bestAt ?? h.start) - 10)}&end=${Math.ceil((h.bestAt ?? h.start) + 10)}`
+                    : `/clip?stream=${h.streamId}&start=${Math.floor(h.start)}&end=${Math.ceil(h.end)}`
+                }
+                className={`${button.small} shrink-0 self-start`}
+              >
+                <Play size={12} aria-hidden /> Play clip
+              </Link>
+            </li>
+          );
+        })}
       </ol>
 
       {pages > 1 && (

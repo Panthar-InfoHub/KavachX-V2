@@ -16,7 +16,7 @@ export function EngineSelect(props: { cameraId: string; choice: Choice; master: 
   const id = `engine-${props.cameraId}`;
 
   return (
-    <div className="mt-4">
+    <div>
       <label htmlFor={id} className={label}>
         AI engine
       </label>
@@ -35,7 +35,7 @@ export function EngineSelect(props: { cameraId: string; choice: Choice; master: 
               else setError(r.error);
             });
           }}
-          className="h-8 rounded-button border border-line-strong bg-raised px-2 text-xs text-fg hover:border-subtle disabled:opacity-50"
+          className="h-8 pointer-coarse:h-11 pointer-coarse:text-sm rounded-button border border-line-strong bg-raised px-2 text-xs text-fg hover:border-subtle disabled:opacity-50"
         >
           <option value="FOLLOW">Follow Settings ({NAME[props.master]})</option>
           <option value="VIDEODB">Classic</option>

@@ -2,40 +2,55 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Bell } from "lucide-react";
+import { menu } from "./menu";
 
-const menu = [
-  { href: "/cameras", label: "Cameras" },
-  { href: "/search", label: "Search" },
-  { href: "/alerts", label: "Alerts" },
-  { href: "/rules", label: "Rules" },
-  { href: "/reports", label: "Reports" },
-  { href: "/settings", label: "Settings" },
-];
-
-export function NavLinks() {
+/** The left menu on wide screens. Phones and tablets use the bottom bar (bottom-nav.tsx). */
+export function NavLinks({ reviewCount }: { reviewCount: React.ReactNode }) {
   const pathname = usePathname();
 
   return (
-    // Scrolls sideways on small phones instead of wrapping.
-    <nav aria-label="Main" className="-mx-2 w-full min-w-0 overflow-x-auto sm:w-auto">
-      <ul className="flex items-center gap-0 px-2 sm:gap-1">
-        {menu.map((item) => {
-          const active = pathname.startsWith(item.href);
+    <nav aria-label="Main" className="mt-8 hidden lg:block">
+      <ul className="flex flex-col gap-1">
+        {menu.map(({ href, label, icon: Icon }) => {
+          const active = pathname.startsWith(href);
           return (
-            <li key={item.href}>
+            <li key={href}>
               <Link
-                href={item.href}
+                href={href}
                 aria-current={active ? "page" : undefined}
-                className={`inline-flex h-8 items-center whitespace-nowrap rounded-button px-2 text-sm transition-colors sm:px-3 ${
-                  active ? "bg-sunken font-medium text-fg" : "text-muted hover:bg-sunken hover:text-fg"
+                className={`flex h-10 items-center gap-3 rounded-button px-3 text-sm transition-colors pointer-coarse:h-12 ${
+                  active
+                    ? "bg-rail-raised font-medium text-rail-fg"
+                    : "text-rail-muted hover:bg-rail-raised hover:text-rail-fg"
                 }`}
               >
-                {item.label}
+                <Icon size={16} aria-hidden className="shrink-0" />
+                {label}
+                {href === "/alerts" && <span className="ml-auto flex">{reviewCount}</span>}
               </Link>
             </li>
           );
         })}
       </ul>
     </nav>
+  );
+}
+
+/** Phones and tablets: Alerts as a bell at the top, with the number waiting for a review. */
+export function AlertsBell({ reviewCount }: { reviewCount: React.ReactNode }) {
+  const active = usePathname().startsWith("/alerts");
+  return (
+    <Link
+      href="/alerts"
+      aria-label="Alerts"
+      aria-current={active ? "page" : undefined}
+      className={`relative flex h-11 w-14 items-center justify-center rounded-button transition-colors ${
+        active ? "bg-rail-raised text-rail-fg" : "text-rail-muted hover:bg-rail-raised hover:text-rail-fg"
+      }`}
+    >
+      <Bell size={20} aria-hidden />
+      <span className="absolute left-1/2 top-0.5 flex">{reviewCount}</span>
+    </Link>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { clock } from "@/lib/when";
 import { button, dot } from "../ui";
 import { checkHealthAction } from "./actions";
 
@@ -24,19 +25,14 @@ export function HealthRow(props: {
   const l = look[props.status ?? "none"];
 
   return (
-    <div className="mt-6 rounded-card bg-sunken p-3">
+    <div>
       <div className="flex items-center justify-between gap-3">
         <p className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
           <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${l.dot}`} />
           <span className={`font-medium ${l.text}`}>{l.label}</span>
           {props.checkedAt && (
             <span className="text-subtle tabular">
-              · checked{" "}
-              {new Date(props.checkedAt).toLocaleTimeString("en-IN", {
-                timeZone: "Asia/Kolkata",
-                hour: "numeric",
-                minute: "2-digit",
-              })}
+              checked {clock(new Date(props.checkedAt))}
             </span>
           )}
         </p>

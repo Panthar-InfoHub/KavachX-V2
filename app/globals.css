@@ -1,9 +1,6 @@
 @import "tailwindcss";
 @import "../src/styles/tokens.css";
 
-/* Light theme variant: light:hidden, light:block … (html[data-theme="light"]) */
-@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
-
 /*
  * Design system → Tailwind names. Tailwind's own palette, sizes and radii are switched off,
  * so only these exist: colours come from tokens.css, sizes follow the type scale.
@@ -14,18 +11,18 @@
   --radius-*: initial;
   --font-*: initial;
 
-  /* Type scale 12/14/16/20/24/32/48/64 — body line-height 1.5 */
-  --text-xs: 0.75rem;
+  /* Type scale 14/16/18/22/28/36/48/64 (raised 26 Dec so it reads well on a shared screen) */
+  --text-xs: 0.875rem;
   --text-xs--line-height: 1.5;
-  --text-sm: 0.875rem;
+  --text-sm: 1rem;
   --text-sm--line-height: 1.5;
-  --text-base: 1rem;
+  --text-base: 1.125rem;
   --text-base--line-height: 1.5;
-  --text-lg: 1.25rem;
+  --text-lg: 1.375rem;
   --text-lg--line-height: 1.15;
-  --text-xl: 1.5rem;
+  --text-xl: 1.75rem;
   --text-xl--line-height: 1.15;
-  --text-2xl: 2rem;
+  --text-2xl: 2.25rem;
   --text-2xl--line-height: 1.15;
   --text-3xl: 3rem;
   --text-3xl--line-height: 1.15;
@@ -35,15 +32,15 @@
   --leading-heading: 1.15;
   --leading-body: 1.5;
 
-  /* Radius: 8px cards, 6px buttons, full for pills */
-  --radius-card: 8px;
-  --radius-button: 6px;
+  /* Radius: 12px panels and footage, 8px buttons and fields, full for pills */
+  --radius-card: 12px;
+  --radius-button: 8px;
   --radius-full: 9999px;
 }
 
 @theme inline {
-  --font-display: var(--font-fraunces), Georgia, serif;
-  --font-sans: var(--font-inter), ui-sans-serif, sans-serif;
+  --font-display: var(--font-heading), ui-sans-serif, sans-serif;
+  --font-sans: var(--font-text), ui-sans-serif, sans-serif;
 
   --color-transparent: transparent;
   --color-current: currentColor;
@@ -52,7 +49,15 @@
   --color-surface: var(--k-surface);
   --color-raised: var(--k-raised);
   --color-sunken: var(--k-sunken);
-  --color-overlay: var(--k-overlay);
+
+  --color-rail: var(--k-rail);
+  --color-rail-raised: var(--k-rail-raised);
+  --color-rail-line: var(--k-rail-line);
+  --color-rail-fg: var(--k-rail-fg);
+  --color-rail-muted: var(--k-rail-muted);
+  --color-mark: var(--k-mark);
+  --color-on-mark: var(--k-on-mark);
+  --color-chart: var(--k-chart);
 
   --color-line: var(--k-border);
   --color-line-strong: var(--k-border-strong);
@@ -78,8 +83,6 @@
 
   --color-video: var(--k-video);
   --color-on-video: var(--k-on-video);
-
-  --shadow-card: var(--k-shadow);
 }
 
 @layer base {
@@ -93,6 +96,7 @@
     font-family: var(--font-sans);
     font-size: var(--text-base);
     line-height: var(--leading-body);
+    overflow-wrap: break-word; /* a very long word wraps instead of pushing the page sideways */
     -webkit-font-smoothing: antialiased;
   }
 
@@ -101,8 +105,9 @@
   h3 {
     font-family: var(--font-display);
     line-height: var(--leading-heading);
-    font-weight: 500;
-    letter-spacing: -0.01em;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
   }
 
   /* Visible focus ring on every interactive element (keyboard only). */
@@ -116,8 +121,31 @@
     background: var(--k-accent-soft);
   }
 
-  /* Numbers line up in tables, timers and costs. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  /* The More sheet on phones and tablets slides up when opened. */
+  dialog.sheet::backdrop {
+    background: rgb(5 10 24 / 0.6);
+  }
+  dialog.sheet[open] {
+    animation: sheet-up 0.2s ease-out;
+  }
+  @keyframes sheet-up {
+    from {
+      transform: translateY(100%);
+    }
+  }
+
+  /* Numbers. Not tabular-nums: in Zalando Sans that also swaps in typewriter-like digits and wide spaces. */
   .tabular {
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: lining-nums;
   }
 }

@@ -46,8 +46,8 @@ async function RulesContent() {
   ]);
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[384px_1fr] lg:items-start">
-      <div className="lg:sticky lg:top-24">
+    <div className="grid gap-8 xl:grid-cols-[384px_minmax(0,1fr)] xl:items-start">
+      <div className="xl:sticky xl:top-8">
         <RuleForm cameras={cameras.map((c) => ({ id: c.id, name: c.name }))} />
       </div>
 
@@ -57,26 +57,26 @@ async function RulesContent() {
             effectiveEngine(cam, master) === "WATCHER" ? cam.isOn : cam.aiState === "on" || cam.aiState === "starting";
           return (
             <section key={cam.id} aria-labelledby={`cam-${cam.id}`}>
-              <div className="mb-4 flex flex-wrap items-center gap-2">
+              <div className="mb-4 flex flex-wrap items-center gap-3">
                 <h2 id={`cam-${cam.id}`} className="text-lg capitalize text-fg">
                   {cam.name}
                 </h2>
                 <span className={live ? tag.success : tag.neutral}>
                   <span aria-hidden className={`h-2 w-2 rounded-full ${live ? dot.success : dot.neutral}`} />
-                  {live ? "AI on — rules running" : "AI off — rules waiting"}
+                  {live ? "AI on, rules running" : "AI off, rules waiting"}
                 </span>
               </div>
 
               {cam.rules.length === 0 ? (
                 <EmptyState title="No rules for this camera yet">Use the form to create the first one.</EmptyState>
               ) : (
-                <ul className="space-y-3">
+                <ul className={`${card} divide-y divide-line`}>
                   {cam.rules.map((r) => (
-                    <li key={r.id} className={`${card} p-4`}>
+                    <li key={r.id} className="p-4 sm:px-6">
                       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0">
-                          <p className="text-base font-medium text-fg">{r.textAsTyped}</p>
-                          <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-subtle">
+                          <p className={`text-base font-medium first-letter:uppercase ${r.status === "active" ? "text-fg" : "text-muted"}`}>{r.textAsTyped}</p>
+                          <p className="mt-1 flex flex-wrap items-center gap-x-4 text-xs text-muted">
                             <span className="inline-flex items-center gap-1">
                               <span
                                 aria-hidden
@@ -84,9 +84,7 @@ async function RulesContent() {
                               />
                               {r.status === "active" ? "Active" : "Paused"}
                             </span>
-                            <span aria-hidden>·</span>
-                            <span>cool-down {r.cooldownMinutes} min</span>
-                            <span aria-hidden>·</span>
+                            <span>{r.cooldownMinutes} min cool-down</span>
                             <span className="tabular">
                               {r._count.alerts} alert{r._count.alerts === 1 ? "" : "s"}
                             </span>

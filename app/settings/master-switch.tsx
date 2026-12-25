@@ -77,7 +77,7 @@ export function MasterSwitch({ current }: { current: Engine }) {
       </div>
       {pending && (
         <p role="status" className="mt-4 text-xs text-muted">
-          Changing engine — switched-on cameras are moved over…
+          Changing engine and moving switched-on cameras over…
         </p>
       )}
       {message && !pending && (

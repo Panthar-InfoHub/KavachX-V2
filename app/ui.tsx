@@ -8,13 +8,13 @@ const buttonBase =
 
 export const button = {
   /** The ONE primary action on a screen. */
-  primary: `${buttonBase} h-10 px-4 bg-accent text-on-accent hover:bg-accent-hover active:bg-accent-active shadow-card`,
+  primary: `${buttonBase} h-10 px-4 pointer-coarse:h-11 bg-accent text-on-accent hover:bg-accent-hover active:bg-accent-active`,
   /** Everything else. */
-  secondary: `${buttonBase} h-10 px-4 border border-line-strong bg-raised text-fg hover:border-subtle active:bg-sunken`,
+  secondary: `${buttonBase} h-10 px-4 pointer-coarse:h-11 border border-line-strong bg-raised text-fg hover:border-subtle active:bg-sunken`,
   /** Small secondary (inside cards). */
-  small: `${buttonBase} h-8 px-3 text-xs border border-line-strong bg-raised text-fg hover:border-subtle active:bg-sunken`,
+  small: `${buttonBase} h-8 px-3 pointer-coarse:h-11 text-xs border border-line-strong bg-raised text-fg hover:border-subtle active:bg-sunken`,
   /** Quiet text-only button. */
-  ghost: `${buttonBase} h-8 px-2 text-xs text-muted hover:bg-sunken hover:text-fg`,
+  ghost: `${buttonBase} h-8 px-2 pointer-coarse:h-11 text-xs text-muted hover:bg-sunken hover:text-fg`,
 };
 
 /** Text inputs, selects (fieldBase: no fixed height, for textareas). */
@@ -22,12 +22,12 @@ export const fieldBase =
   "w-full rounded-button border border-line-strong bg-raised px-3 text-sm text-fg " +
   "placeholder:text-subtle hover:border-subtle focus:border-accent focus:outline-none " +
   "focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50";
-export const field = `h-10 ${fieldBase}`;
+export const field = `h-10 pointer-coarse:h-11 ${fieldBase}`;
 
 export const label = "mb-2 block text-xs font-medium text-muted";
 
-/** 8px-radius card. */
-export const card = "rounded-card border border-line bg-surface shadow-card";
+/** White panel: the container for a list, a form or a chart. */
+export const card = "rounded-card border border-line bg-surface";
 
 /** Pills (rounded-full) for tags and filter chips. */
 export const tag = {
@@ -49,8 +49,8 @@ export const dot = {
 /** Title block at the top of every page: left-aligned, one sentence of help. */
 export function PageHeader(props: { title: string; intro?: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="max-w-2xl">
+    <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="max-w-3xl">
         <h1 className="text-xl text-fg sm:text-2xl">{props.title}</h1>
         {props.intro && <p className="mt-2 text-sm text-muted">{props.intro}</p>}
       </div>
@@ -62,7 +62,7 @@ export function PageHeader(props: { title: string; intro?: React.ReactNode; acti
 /** Empty state: left-aligned, says what to do next. */
 export function EmptyState({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <div className="rounded-card border border-dashed border-line-strong px-6 py-12">
+    <div className="rounded-card border border-dashed border-line-strong bg-surface px-6 py-12">
       <p className="text-sm font-medium text-fg">{title}</p>
       {children && <p className="mt-1 text-sm text-muted">{children}</p>}
     </div>
