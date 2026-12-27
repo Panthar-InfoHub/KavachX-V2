@@ -7,6 +7,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { secretMatches } from "@/lib/secret";
 import { effectiveEngine, getMasterEngine } from "@/lib/engine";
+import { isProblemCode, isWatcherError, toAiError } from "@/lib/problems";
 import { Prisma } from "@/lib/generated/prisma/client";
 
 /** Watcher clips are deleted from R2 after this many days (R2 lifecycle rule on watcher/). */
@@ -255,6 +256,8 @@ export const heartbeatBody = z.object({
         estCostUsd: z.number().min(0).max(1000).default(0),
         /** Seconds the camera was actually watched since the last heartbeat. */
         secondsOn: count,
+        /** Why the AI is not working on this camera; null = fine; missing = an older watcher. */
+        problem: z.string().max(40).nullable().optional(),
       })
     )
     .max(100),
@@ -278,9 +281,9 @@ export async function recordHeartbeat(body: z.infer<typeof heartbeatBody>) {
   });
 
   const date = istToday(now);
-  const known = new Set(
-    (await prisma.camera.findMany({ where: { id: { in: ids } }, select: { id: true } })).map((c) => c.id)
-  );
+  const rows = await prisma.camera.findMany({ where: { id: { in: ids } }, select: { id: true, aiError: true } });
+  const known = new Set(rows.map((c) => c.id));
+  await Promise.all(rows.map((row) => saveProblem(row, body.cameras.find((c) => c.cameraId === row.id)?.problem)));
   await Promise.all(
     body.cameras
       .filter((c) => known.has(c.cameraId))
@@ -288,6 +291,15 @@ export async function recordHeartbeat(body: z.infer<typeof heartbeatBody>) {
       .map((c) => addUsage(c, date))
   );
   return { cameras: seen };
+}
+
+/** Keeps the reported problem on the camera; written only when it changes. */
+async function saveProblem(row: { id: string; aiError: string | null }, problem: string | null | undefined) {
+  if (problem === undefined) return;
+  if (problem !== null && !isProblemCode(problem)) return; // a newer watcher with a code we don't know
+  const next = toAiError(problem);
+  if (next === row.aiError || (next === null && !isWatcherError(row.aiError))) return;
+  await prisma.camera.update({ where: { id: row.id }, data: { aiError: next } });
 }
 
 async function addUsage(c: z.infer<typeof heartbeatBody>["cameras"][number], date: Date) {

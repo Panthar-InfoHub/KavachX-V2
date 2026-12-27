@@ -149,24 +149,33 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
 async function cachedSearch(q: string, cameraId: string | null, fromIso: string | null, toIso: string | null) {
   "use cache";
   cacheLife({ stale: 60, revalidate: 60, expire: 120 });
-  return runSearch({
-    q,
-    cameraId: cameraId ?? undefined,
-    from: fromIso ? new Date(fromIso) : undefined,
-    to: toIso ? new Date(toIso) : undefined,
-  });
+  try {
+    const hits = await runSearch({
+      q,
+      cameraId: cameraId ?? undefined,
+      from: fromIso ? new Date(fromIso) : undefined,
+      to: toIso ? new Date(toIso) : undefined,
+    });
+    return { hits, error: null };
+  } catch (e) {
+    // Returned, not thrown: an error thrown out of a cached function loses its message on the live site.
+    return { hits: [], error: (e as Error).message };
+  }
 }
 
 async function Results({ sp, q }: { sp: Search; q: string }) {
   const { from, to } = timeRange(sp.date, sp.from, sp.to);
 
-  let hits;
-  try {
-    hits = await cachedSearch(q, sp.camera || null, from?.toISOString() ?? null, to?.toISOString() ?? null);
-  } catch (e) {
+  const { hits, error } = await cachedSearch(
+    q,
+    sp.camera || null,
+    from?.toISOString() ?? null,
+    to?.toISOString() ?? null
+  );
+  if (error) {
     return (
       <div className="mt-8">
-        <ErrorNote>Search failed: {(e as Error).message}</ErrorNote>
+        <ErrorNote>Search failed: {error}</ErrorNote>
       </div>
     );
   }

@@ -5,15 +5,16 @@ import { useRouter } from "next/navigation";
 
 /**
  * Keeps the camera cards' AI descriptions current without reloading the page.
- * New engine: a tiny check every 10 s; the page re-reads only when a new description arrived.
+ * New engine: a tiny check every 10 s; the page re-reads only when a new description arrived
+ * or a problem came or went.
  * Classic engine on: its live description comes from the AI service, so the page re-reads every 30 s.
  */
-export function AutoRefresh(props: { latestId: string | null; classicOn: boolean }) {
+export function AutoRefresh(props: { latestId: string | null; problems: string; classicOn: boolean }) {
   const router = useRouter();
-  const known = useRef(props.latestId);
+  const known = useRef(`${props.latestId}|${props.problems}`);
   useEffect(() => {
-    known.current = props.latestId; // after a refresh, the page passes the newest id
-  }, [props.latestId]);
+    known.current = `${props.latestId}|${props.problems}`; // after a refresh, the page passes the newest state
+  }, [props.latestId, props.problems]);
 
   useEffect(() => {
     let ticks = 0;
@@ -26,9 +27,10 @@ export function AutoRefresh(props: { latestId: string | null; classicOn: boolean
       }
       try {
         const res = await fetch("/api/cameras/latest", { cache: "no-store" });
-        const { latestId } = (await res.json()) as { latestId: string | null };
-        if (latestId !== known.current) {
-          known.current = latestId;
+        const { latestId, problems } = (await res.json()) as { latestId: string | null; problems: string };
+        const state = `${latestId}|${problems}`;
+        if (res.ok && state !== known.current) {
+          known.current = state;
           router.refresh();
         }
       } catch {

@@ -14,6 +14,8 @@ import { SearchButton } from "../search/search-button";
 import { AutoRefresh } from "../alerts/client-bits";
 import { latestAlertId } from "@/lib/alerts";
 import { ActivityChart } from "./activity-chart";
+import { currentProblems } from "@/lib/current-problems";
+import { Problem } from "../problem";
 
 export const metadata = { title: "Overview · Kavach X" };
 
@@ -21,6 +23,9 @@ export default function OverviewPage() {
   return (
     <div>
       <PageHeader title="Overview" intro="What your cameras caught, and how busy they have been." />
+      <Suspense fallback={null}>
+        <Problems />
+      </Suspense>
       <Form action="/search" role="search" className="mb-6 flex gap-3">
         <div className="relative min-w-0 flex-1">
           <SearchIcon size={16} aria-hidden className="pointer-events-none absolute left-4 top-4 text-subtle" />
@@ -41,6 +46,21 @@ export default function OverviewPage() {
       <Suspense fallback={<Shimmer className="mt-6 h-80" />}>
         <Activity />
       </Suspense>
+    </div>
+  );
+}
+
+/** Only there when something is wrong. */
+async function Problems() {
+  await connection();
+  const problems = await currentProblems().catch(() => []);
+  if (problems.length === 0) return null;
+  const now = new Date();
+  return (
+    <div className="mb-6 space-y-4">
+      {problems.map((p) => (
+        <Problem key={p.code} code={p.code} cameras={p.cameras} lastDescriptionAt={p.lastDescriptionAt} now={now} />
+      ))}
     </div>
   );
 }

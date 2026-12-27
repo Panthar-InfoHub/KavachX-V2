@@ -52,7 +52,7 @@ for (const [m, p] of [
 // Test setup: ws reception set to the watcher engine + a temporary active rule (no VideoDB link,
 // so the classic engine never attaches it). Everything is put back in "finally".
 const cam = await prisma.camera.findUniqueOrThrow({ where: { mediamtxPath: "kavach-site2/ch8" } });
-const before = { aiEngine: cam.aiEngine, watcherLastSeenAt: cam.watcherLastSeenAt };
+const before = { aiEngine: cam.aiEngine, watcherLastSeenAt: cam.watcherLastSeenAt, aiError: cam.aiError };
 const today = istToday();
 const usageBefore = await prisma.aiUsage.findUnique({ where: { cameraId_date: { cameraId: cam.id, date: today } } });
 const rule = await prisma.rule.create({
@@ -118,6 +118,21 @@ try {
   check("heartbeat → 200", h.status === 200 && h.json.cameras === 1, JSON.stringify(h.json));
   const after = await prisma.camera.findUniqueOrThrow({ where: { id: cam.id } });
   check("camera watcherLastSeenAt updated", !!after.watcherLastSeenAt && Date.now() - after.watcherLastSeenAt.getTime() < 60_000);
+
+  // 6. The reason the AI is not working: saved, kept by an older watcher's heartbeat, cleared when fine again
+  const beat = async (problem?: string | null) => {
+    const res = await call("POST", "/api/worker/heartbeat", { cameras: [{ cameraId: cam.id, problem }] });
+    const row = await prisma.camera.findUniqueOrThrow({ where: { id: cam.id }, select: { aiError: true } });
+    return res.status === 200 ? row.aiError : `HTTP ${res.status}`;
+  };
+  await prisma.camera.update({ where: { id: cam.id }, data: { aiError: null } });
+  const steps = [await beat("billing"), await beat(undefined), await beat("something-new"), await beat(null)];
+  check(
+    "heartbeat problem saved, kept, unknown code ignored, cleared",
+    JSON.stringify(steps) === JSON.stringify(["watcher:billing", "watcher:billing", "watcher:billing", null]),
+    steps.join(" → ")
+  );
+
   const usage = await prisma.aiUsage.findUnique({ where: { cameraId_date: { cameraId: cam.id, date: today } } });
   check("AiUsage counts added", (usage?.aiCalls ?? 0) - (usageBefore?.aiCalls ?? 0) === 2, `aiCalls ${usage?.aiCalls}`);
 } finally {

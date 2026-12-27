@@ -81,7 +81,8 @@ async function flush() {
 async function heartbeat() {
   const counts = usage.take([...workers.keys()]);
   try {
-    await appApi.heartbeat(counts);
+    // A camera that was just stopped has no worker: its problem is left as it is.
+    await appApi.heartbeat(counts.map((c) => ({ ...c, problem: workers.get(c.cameraId)?.problem })));
   } catch (e) {
     usage.giveBack(counts);
     log.error("app", `heartbeat failed: ${(e as Error).message}`);

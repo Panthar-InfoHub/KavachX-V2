@@ -1,4 +1,5 @@
 // Calls to the Next.js app's worker API (/api/worker/*), with the WORKER_TOKEN.
+import type { ProblemCode } from "./problem.ts";
 import { settings } from "./settings.ts";
 
 export type CameraConfig = {
@@ -40,6 +41,9 @@ export type UsageOut = {
   secondsOn: number;
 };
 
+/** Sent every minute per camera: the counts + why the AI is not working (null = fine). */
+export type HeartbeatOut = UsageOut & { problem?: ProblemCode | null };
+
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
   const res = await fetch(settings.appUrl + path, {
     method,
@@ -72,5 +76,5 @@ export const appApi = {
   descriptions: (descriptions: DescriptionOut[]) =>
     call<{ ok: true; saved: number; skipped: number }>("POST", "/api/worker/descriptions", { descriptions }),
   alert: (alert: AlertOut) => call<AlertReply>("POST", "/api/worker/alerts", alert),
-  heartbeat: (cameras: UsageOut[]) => call<{ ok: true }>("POST", "/api/worker/heartbeat", { cameras }),
+  heartbeat: (cameras: HeartbeatOut[]) => call<{ ok: true }>("POST", "/api/worker/heartbeat", { cameras }),
 };

@@ -15,6 +15,9 @@ import { EngineSelect } from "./engine-select";
 import { AutoRefresh } from "./auto-refresh";
 import { effectiveEngine, getMasterEngine } from "@/lib/engine";
 import { istToday } from "@/lib/worker";
+import { cameraProblem, PROBLEMS, WATCHER_SILENT_MS } from "@/lib/problems";
+import { currentProblems, problemKey } from "@/lib/current-problems";
+import { Problem } from "../problem";
 import type { AiEngine, Camera } from "@/lib/generated/prisma/client";
 
 export const metadata = { title: "Cameras · Kavach X" };
@@ -42,7 +45,7 @@ export default function CamerasPage() {
 
 async function CameraList() {
   await connection(); // always read fresh from the database
-  const [master, cameras, totals] = await Promise.all([
+  const [master, cameras, totals, problems] = await Promise.all([
     getMasterEngine(),
     prisma.camera.findMany({
       orderBy: [{ site: "asc" }, { channel: "asc" }],
@@ -63,6 +66,7 @@ async function CameraList() {
     }),
     // New engine, all days: total cost and time watched per camera.
     prisma.aiUsage.groupBy({ by: ["cameraId"], _sum: { estCostUsd: true, secondsOn: true } }),
+    currentProblems(),
   ]);
   const totalOf = new Map(totals.map((t) => [t.cameraId, { costUsd: t._sum.estCostUsd ?? 0, seconds: t._sum.secondsOn ?? 0 }]));
   const { now, view } = buildView(cameras, master);
@@ -75,7 +79,7 @@ async function CameraList() {
 
   return (
     <>
-      <AutoRefresh latestId={newest?.id ?? null} classicOn={classicOn > 0} />
+      <AutoRefresh latestId={newest?.id ?? null} problems={problemKey(problems)} classicOn={classicOn > 0} />
       {/* One line: how many are watching, and the credit (it decides whether classic can switch on). */}
       <section aria-label="Summary" className={`${card} mb-6 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 px-4 py-3 text-sm sm:px-6`}>
         <p className="text-muted">
@@ -94,7 +98,7 @@ async function CameraList() {
         <EmptyState title="No cameras yet">Cameras appear here once they are added to the database.</EmptyState>
       ) : (
         <ul className="space-y-6">
-          {view.map(({ cam, engine, state }) => (
+          {view.map(({ cam, engine, state, problem, health }) => (
             <li key={cam.id} className={`${card} overflow-hidden md:grid md:grid-cols-[minmax(0,9fr)_minmax(0,11fr)]`}>
               <figure className="relative bg-rail md:flex md:flex-col">
                 <div className="md:flex-1">
@@ -135,11 +139,15 @@ async function CameraList() {
                     </p>
                   </div>
                 }
-                status={<AiStatus state={state} />}
+                status={<AiStatus state={problem && PROBLEMS[problem].severity === "failed" ? "error" : state} />}
               >
                 {/* What the camera sees, as told by the AI: the main thing on the card. */}
                 <div className="mt-6">
-                  <Scene cam={cam} engine={engine} now={now} />
+                  {problem ? (
+                    <Problem code={problem} lastDescriptionAt={cam.descriptions[0]?.capturedAt} now={new Date(now)} />
+                  ) : (
+                    <Scene cam={cam} engine={engine} now={now} />
+                  )}
                 </div>
               </CameraControls>
 
@@ -147,9 +155,9 @@ async function CameraList() {
                 <div className="border-t border-line pt-4">
                 <HealthRow
                   cameraId={cam.id}
-                  status={cam.healthChecks[0]?.status ?? null}
-                  checkedAt={cam.healthChecks[0]?.checkedAt.toISOString() ?? null}
-                  note={cam.healthChecks[0]?.note ?? null}
+                  status={health.status}
+                  checkedAt={health.checkedAt?.toISOString() ?? null}
+                  note={health.note}
                 />
                 </div>
               </div>
@@ -259,7 +267,12 @@ function Detail({ name, children }: { name: string; children: React.ReactNode })
 }
 
 /** Each camera's engine and the state to show (read once per request, after connection()). */
-function buildView<C extends Camera>(cameras: C[], master: AiEngine) {
+type ViewCamera = Camera & {
+  descriptions: { capturedAt: Date }[];
+  healthChecks: { status: "healthy" | "warning" | "failed"; checkedAt: Date; videoLive: boolean; note: string | null }[];
+};
+
+function buildView<C extends ViewCamera>(cameras: C[], master: AiEngine) {
   const now = Date.now();
   const view = cameras.map((c) => {
     const engine = effectiveEngine(c, master);
@@ -267,16 +280,23 @@ function buildView<C extends Camera>(cameras: C[], master: AiEngine) {
     // The new engine has no "starting" state of its own: On + not reporting yet = starting.
     const state: keyof typeof aiLook =
       engine === "VIDEODB" ? c.aiState : c.isOn ? (seenRecently ? "on" : "starting") : "off";
-    return { cam: c, engine, state };
+    const check = c.healthChecks[0] ?? null;
+    const last = c.descriptions[0]?.capturedAt ?? null;
+    const problem = engine === "WATCHER" ? cameraProblem(c, last, check, now) : null;
+    // The check runs every 30 min. A problem known now, or a description newer than the check, says more.
+    const recovered = engine === "WATCHER" && c.isOn && !problem && !!check && !!last && last > check.checkedAt;
+    const health = {
+      status: problem ? PROBLEMS[problem].severity : recovered ? ("healthy" as const) : (check?.status ?? null),
+      checkedAt: recovered ? last : (check?.checkedAt ?? null),
+      note: problem || recovered ? null : (check?.note ?? null), // the problem is explained on the card
+    };
+    return { cam: c, engine, state, problem, health };
   });
   // Cameras the AI is watching come first.
   const rank = (v: (typeof view)[number]) => (v.state === "off" ? 1 : 0);
   view.sort((a, b) => rank(a) - rank(b));
   return { now, view };
 }
-
-/** New engine: no report from the watcher for this long = not running. */
-const WATCHER_SILENT_MS = 2 * 60_000;
 
 function formatLimit(minutes: number) {
   if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"}`;

@@ -9,18 +9,12 @@ import { checkStarting, reconnectFresh, switchOff, MAX_ON_MINUTES } from "@/lib/
 import { findLeftoverStreams, stopLeftoverStreams } from "@/lib/orphan-streams";
 import { saveMissingAlertClips } from "@/lib/clip-store";
 import { effectiveEngine, getMasterEngine } from "@/lib/engine";
+import { aiProblem, PROBLEMS, problemLine, START_GRACE_MS } from "@/lib/problems";
 import type { AiEngine } from "@/lib/generated/prisma/client";
 
 /** A description older than this means VideoDB has stalled. */
 const FRESH_DESCRIPTION_MS = 2 * 60_000;
 const KEEP_DAYS = 30;
-/** New engine: the watcher reports every minute; silent longer than this = not running. */
-const WATCHER_SILENT_MS = 2 * 60_000;
-/** New engine: even an unchanged scene is described at least every 10 min; allow some slack. */
-const WATCHER_DESCRIPTION_MS = 15 * 60_000;
-/** New engine: right after switching on, give the watcher this long before calling it failed. */
-const WATCHER_START_GRACE_MS = 3 * 60_000;
-
 type Status = "healthy" | "warning" | "failed";
 
 export interface CameraHealth {
@@ -199,20 +193,15 @@ async function checkWatcherCamera(
 
   const lastDescriptionAt = latest?.capturedAt ?? null;
   if (cam.isOn && video.live) {
-    const seen = cam.watcherLastSeenAt;
-    // Just switched on: the watcher picks a camera up within a minute (it reads its settings every 60 s).
-    const justOn = !!cam.lastOnAt && Date.now() - cam.lastOnAt.getTime() < WATCHER_START_GRACE_MS;
-    if (justOn && (!seen || seen < cam.lastOnAt!)) {
+    const onAt = cam.lastOnAt?.getTime() ?? 0;
+    const problem = aiProblem(cam, lastDescriptionAt);
+    if (problem) {
+      worse(PROBLEMS[problem].severity);
+      notes.push(problemLine(problem));
+    } else if (Date.now() - onAt < START_GRACE_MS && (cam.watcherLastSeenAt?.getTime() ?? 0) < onAt) {
+      // Just switched on: the watcher picks a camera up within a minute (it reads its settings every 60 s).
       worse("warning");
       notes.push("New engine starting — first report within about a minute");
-    } else if (!seen || Date.now() - seen.getTime() > WATCHER_SILENT_MS) {
-      worse("failed");
-      notes.push(
-        `New engine not reporting${seen ? ` since ${seen.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })}` : ""} — check kavach-watcher on the VM`
-      );
-    } else if (!lastDescriptionAt || Date.now() - lastDescriptionAt.getTime() > WATCHER_DESCRIPTION_MS) {
-      worse("warning");
-      notes.push("New engine running but no recent AI description");
     }
   }
 
@@ -254,7 +243,7 @@ async function record(
         cameraId: cam.id,
         startTime: now,
         endTime: now,
-        reason: `Health check failed: ${note ?? "unknown problem"}`,
+        reason: note ?? "Health check failed: unknown problem",
       },
     });
   }

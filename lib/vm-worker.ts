@@ -1,6 +1,7 @@
 // Calls the watcher's small web endpoint on the VM (Phase 7): turn text into meaning numbers,
 // cut a search clip. Through the Cloudflare tunnel at VM_WORKER_URL (Access service token, same as
 // the VM status page) + Bearer WORKER_TOKEN. Server-side only.
+import { codeFromAiText, problemLine } from "@/lib/problems";
 
 function need(name: string): string {
   const v = process.env[name];
@@ -22,6 +23,12 @@ async function call<T>(path: string, body: unknown, timeoutMs: number): Promise<
     signal: AbortSignal.timeout(timeoutMs),
   });
   const text = await res.text();
+  // The AI itself failed (billing, limits, login): say that in plain words, not the provider's raw text.
+  const known = res.ok ? null : codeFromAiText(text);
+  if (known) {
+    console.error(`video server ${path}: HTTP ${res.status} ${text.slice(0, 300)}`);
+    throw new Error(problemLine(known));
+  }
   if (!res.ok) throw new Error(`video server ${path}: HTTP ${res.status} ${text.slice(0, 200)}`);
   return JSON.parse(text) as T;
 }

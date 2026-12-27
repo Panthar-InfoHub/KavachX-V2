@@ -8,6 +8,10 @@ import { changedShare, thumb } from "./motion.ts";
 import { settings } from "./settings.ts";
 import { usage } from "./usage.ts";
 import { log } from "./log.ts";
+import { classify, ProblemTracker, type ProblemCode } from "./problem.ts";
+
+/** No picture for this long (ffmpeg restarts itself after ~50 s) = the app is told. */
+const NO_PICTURE_MS = 2 * 60_000;
 
 export class CameraWorker {
   private cfg: CameraConfig;
@@ -19,6 +23,8 @@ export class CameraWorker {
   private lastSentThumb: Buffer | null = null;
   private lastSentAt = 0;
   private capWarned = false;
+  private readonly problems = new ProblemTracker();
+  private lastPictureAt = Date.now();
 
   constructor(cfg: CameraConfig, ai: VisionProvider, send: (d: DescriptionOut) => void) {
     this.cfg = cfg;
@@ -33,6 +39,11 @@ export class CameraWorker {
   }
   get path() {
     return this.cfg.mediamtxPath;
+  }
+
+  /** Why this camera gets no descriptions right now (null = all fine). */
+  get problem(): ProblemCode | null {
+    return Date.now() - this.lastPictureAt > NO_PICTURE_MS ? "no_pictures" : this.problems.current;
   }
 
   start() {
@@ -53,6 +64,7 @@ export class CameraWorker {
   }
 
   private async onFrame(jpeg: Buffer, at: Date) {
+    this.lastPictureAt = Date.now();
     usage.add(this.cfg.id, { framesSeen: 1, secondsOn: settings.frameIntervalS });
     if (this.busy) {
       usage.add(this.cfg.id, { framesSkipped: 1 }); // still waiting for the last AI answer
@@ -73,6 +85,7 @@ export class CameraWorker {
         usage.add(this.cfg.id, { framesSkipped: 1 });
         if (!this.capWarned) log.warn(this.cfg.name, `daily cap of ${settings.dailyCapPerCamera} AI calls reached, AI paused until midnight (IST)`);
         this.capWarned = true;
+        this.problems.failed("daily_limit");
         return;
       }
       this.capWarned = false;
@@ -86,6 +99,7 @@ export class CameraWorker {
 
       const rules = this.cfg.rules;
       const r = await this.ai.describe({ jpeg, instructions: this.cfg.instructions, rules: rules.map((x) => x.text) });
+      this.problems.ok();
       // Only after a good answer: a failed call is simply tried again with the next picture.
       this.lastSentThumb = small;
       this.lastSentAt = Date.now();
@@ -114,7 +128,9 @@ export class CameraWorker {
           `${r.ms} ms, ${r.inputTokens}/${r.outputTokens} tokens · "${r.scene.description.slice(0, 160)}"`
       );
     } catch (e) {
-      log.error(this.cfg.name, `AI call failed: ${(e as Error).message.slice(0, 300)}`);
+      const code = classify(e);
+      this.problems.failed(code);
+      log.error(this.cfg.name, `AI call failed (${code}): ${(e as Error).message.slice(0, 300)}`);
     } finally {
       this.busy = false;
     }
