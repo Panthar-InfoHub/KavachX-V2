@@ -174,6 +174,45 @@
       transform: translateY(8px);
     }
   }
+  /* Ask Kairos: a thin light that runs along the edge of the question box. */
+  .ask-light {
+    position: absolute;
+    inset: -1px;
+    padding: 2px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: conic-gradient(from var(--ask-turn), transparent 65%, var(--k-accent) 92%, transparent);
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    opacity: 0;
+    animation: ask-light 1.8s ease-in-out 0.3s;
+  }
+  .ask-light-on {
+    opacity: 1;
+    animation: ask-turn 1.8s linear infinite;
+  }
+  @keyframes ask-light {
+    from {
+      --ask-turn: 0deg;
+      opacity: 0;
+    }
+    20%,
+    75% {
+      opacity: 1;
+    }
+    to {
+      --ask-turn: 360deg;
+      opacity: 0;
+    }
+  }
+  @keyframes ask-turn {
+    from {
+      --ask-turn: 0deg;
+    }
+    to {
+      --ask-turn: 360deg;
+    }
+  }
+
   /* The chart's bars grow from the ground, morning to evening. */
   .grow {
     transform-origin: bottom;
@@ -189,4 +228,10 @@
   .tabular {
     font-variant-numeric: lining-nums tabular-nums;
   }
+}
+
+@property --ask-turn {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
 }

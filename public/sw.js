@@ -1,6 +1,6 @@
 // Service worker: only shows our own "no internet" page when a page can't be reached.
 // Alerts, camera data and footage are never stored on the device, so nothing old is shown as current.
-const CACHE = "kavach-offline-v1";
+const CACHE = "kavach-offline-v2";
 const OFFLINE = "/offline.html";
 
 self.addEventListener("install", (event) => {

@@ -24,13 +24,13 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#ffffff", // --k-surface: the phone's status bar continues our header (dark theme: app/theme-toggle.tsx)
+  themeColor: "#191b1e", // --k-surface of the dark theme: the phone's status bar continues our header (light theme: app/head-script.ts)
   viewportFit: "cover", // use the whole screen; the safe-area paddings keep content clear of the notch
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${display.variable} ${text.variable}`} suppressHydrationWarning>
+    <html lang="en" data-theme="dark" className={`${display.variable} ${text.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: headScript }} />
       </head>

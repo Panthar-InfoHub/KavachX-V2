@@ -7,7 +7,7 @@
  * Primary = ink (white in the dark theme). Blue only for links, switches, focus and the chart.
  * Marigold = needs your attention (alerts, to review). Success / danger are status signals only.
  *
- * Light is the default theme; <html data-theme="dark"> switches to dark.
+ * Dark is the default theme (<html data-theme="dark"> in app/layout.tsx); without the attribute it is light.
  * Contrast: text tokens ≥ 4.5:1 on bg, surface and sunken.
  */
 

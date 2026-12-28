@@ -1,6 +1,6 @@
 "use client";
 
-// Light is the default; this switches to dark and remembers the choice in this browser.
+// Dark is the default; this switches to light and remembers the choice in this browser.
 import { useSyncExternalStore } from "react";
 import { Moon, Sun } from "lucide-react";
 
@@ -17,7 +17,7 @@ function subscribe(onChange: () => void) {
 }
 
 export function ThemeToggle() {
-  const theme = useSyncExternalStore(subscribe, read, () => "light" as Theme);
+  const theme = useSyncExternalStore(subscribe, read, () => "dark" as Theme);
   const next: Theme = theme === "dark" ? "light" : "dark";
 
   function toggle() {

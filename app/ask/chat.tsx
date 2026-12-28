@@ -1,11 +1,11 @@
 "use client";
 // The conversation is saved on the server (lib/chat/store.ts). This tab also remembers the open one in
 // sessionStorage, so it is there at once after a reload or a look at a clip; a new tab starts empty.
-import { Armchair, ArrowUp, Brain, ChartColumn, Check, FileText, History, Paperclip, Play, SquarePen, Store, TrendingUp, X } from "lucide-react";
+import { Armchair, ArrowRight, ArrowUp, Brain, ChartColumn, Check, Copy, FileText, History, Paperclip, Play, SquarePen, Store, TrendingUp, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ACCEPT, type AskReply, type Attached, MAX_FILES, MAX_QUESTION, type Message as Said } from "@/lib/chat/types";
-import { button, card, PageHeader } from "../ui";
+import { button } from "../ui";
 import { Panel, type Tab } from "./panel";
 import { talk, upload } from "./talk";
 
@@ -15,10 +15,10 @@ type Open = { chatId: string | null; messages: Message[] };
 type Draft = { key: number; name: string; preview?: string; done?: Attached; error?: string; stop: AbortController };
 
 const EXAMPLES = [
-  { text: "What were my busiest hours yesterday?", icon: ChartColumn },
-  { text: "When is the reception desk left empty?", icon: Armchair },
-  { text: "What time do we really open and close?", icon: Store },
-  { text: "How can I bring in more sales?", icon: TrendingUp },
+  { topic: "Busy hours", text: "What were my busiest hours yesterday?", icon: ChartColumn },
+  { topic: "Reception desk", text: "When is the reception desk left empty?", icon: Armchair },
+  { topic: "Opening times", text: "What time do we really open and close?", icon: Store },
+  { topic: "Sales", text: "How can I bring in more sales?", icon: TrendingUp },
 ];
 
 // ---------- the tab's own memory ----------
@@ -79,6 +79,17 @@ export function Chat() {
     if (all.length) end.current?.scrollIntoView({ block: "end", behavior: glide ? "smooth" : "auto" });
   }, [all.length, busy]);
 
+  // The first question sends the box from the middle to the bottom: it glides there instead of jumping.
+  const box = useRef<HTMLFormElement>(null);
+  const boxWas = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const from = boxWas.current;
+    boxWas.current = null;
+    if (from === null || !box.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const by = from - box.current.getBoundingClientRect().top;
+    box.current.animate([{ transform: `translateY(${by}px)` }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" });
+  }, [all.length]);
+
   function attach(list: Iterable<File>) {
     const chosen = [...list];
     const room = MAX_FILES - files.length;
@@ -115,6 +126,7 @@ export function Chat() {
     const text = question.trim();
     if ((!text && !sent.length) || busy || reading) return;
     const mine = ++asked.current;
+    if (!read().messages.length) boxWas.current = box.current?.getBoundingClientRect().top ?? null;
     write({ messages: [...read().messages.filter((m) => !m.failed), { role: "user", text, files: sent }] });
     setDraft("");
     files.forEach((f) => f.preview && URL.revokeObjectURL(f.preview));
@@ -185,6 +197,8 @@ export function Chat() {
 
   const empty = all.length === 0;
   const last = all.at(-1);
+  // Ideas that were not asked yet.
+  const next = EXAMPLES.filter((e) => !all.some((m) => m.role === "user" && m.text === e.text)).slice(0, 2);
   const retry = last?.failed ? all.findLast((m) => m.role === "user") : undefined;
 
   return (
@@ -203,28 +217,31 @@ export function Chat() {
         setDragging(false);
         attach(e.dataTransfer.files);
       }}
-      className="flex min-h-[calc(100dvh-9.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col lg:min-h-[calc(100dvh-5.75rem)]">
-      <PageHeader href="/ask" intro={empty ? undefined : ""}>
-        <button type="button" aria-haspopup="dialog" onClick={() => setPanel("chats")} className={button.secondary}>
-          <History size={16} aria-hidden /> Past Chats
-        </button>
-        <button type="button" aria-haspopup="dialog" onClick={() => setPanel("saved")} className={button.secondary}>
-          <Brain size={16} aria-hidden /> Memory
-        </button>
+      className="flex min-h-[calc(100dvh-11.125rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col lg:min-h-[calc(100dvh-5.75rem)]">
+      <div
+        className={`mb-6 flex justify-end gap-1 ${empty ? "" : "sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-5 -mx-4 bg-canvas px-4 py-2 sm:-mx-6 sm:px-6 lg:top-0 lg:mx-0 lg:px-0"}`}
+      >
+        {!empty && <h1 className="sr-only">Ask Kairos</h1>}
         {!empty && (
-          <button type="button" onClick={() => { show(NONE); input.current?.focus(); }} className={button.primary}>
+          <button type="button" onClick={() => { show(NONE); input.current?.focus(); }} className={button.ghost}>
             <SquarePen size={16} aria-hidden /> New chat
           </button>
         )}
-      </PageHeader>
+        <button type="button" aria-haspopup="dialog" onClick={() => setPanel("chats")} className={button.ghost}>
+          <History size={16} aria-hidden /> Past Chats
+        </button>
+        <button type="button" aria-haspopup="dialog" onClick={() => setPanel("saved")} className={button.ghost}>
+          <Brain size={16} aria-hidden /> Memory
+        </button>
+      </div>
 
-      <div role="log" aria-label="Conversation" aria-live="polite" className={empty ? "" : "mx-auto w-full max-w-4xl flex-1 space-y-6 pb-8"}>
+      <div role="log" aria-label="Conversation" aria-live="polite" className={empty ? "" : "mx-auto w-full max-w-3xl flex-1 space-y-6 pb-8"}>
         {all.map((m, i) =>
           m.role === "user" ? (
             <div key={i} className="enter ml-auto flex w-fit max-w-[85%] flex-col items-end gap-2">
               {m.files?.map((f) => <Sent key={f.id} file={f} />)}
               {(m.text || !m.files?.length) && (
-                <p className="max-w-full whitespace-pre-wrap break-words rounded-card rounded-br-[4px] bg-primary px-5 py-3 text-base text-on-primary">{m.text || "File deleted"}</p>
+                <p className="max-w-full whitespace-pre-wrap break-words rounded-card rounded-br-[4px] border border-line bg-surface px-5 py-3 text-base text-fg">{m.text || "File deleted"}</p>
               )}
             </div>
           ) : (
@@ -241,10 +258,33 @@ export function Chat() {
             {last?.files?.length ? "Looking at your file" : "Checking your figures"}
           </p>
         )}
+        {!busy && last?.role === "assistant" && !last.failed && next.length > 0 && (
+          <ul aria-label="Ask next" className="enter flex flex-wrap gap-2">
+            {next.map(({ text, icon: Icon }) => (
+              <li key={text}>
+                <button
+                  type="button"
+                  onClick={() => void ask(text)}
+                  className="inline-flex min-h-9 items-center gap-2 rounded-button border border-line px-3 py-1.5 text-left text-xs font-medium text-muted transition duration-150 hover:border-line-strong hover:bg-surface hover:text-fg active:scale-[0.98] pointer-coarse:min-h-11"
+                >
+                  <Icon size={16} strokeWidth={1.75} aria-hidden className="shrink-0" />
+                  {text}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <div ref={end} className="scroll-mb-40" />
       </div>
 
-      {/* Before the first question the box lies on the header, with ideas below it; then it stays at the bottom. */}
+      {empty && (
+        <div className="mx-auto mt-auto w-full max-w-3xl pb-6 sm:pb-8">
+          <h1 className="text-2xl text-fg sm:text-3xl">What would you like to know?</h1>
+          <p className="mt-3 text-sm text-pretty text-muted sm:text-base">Ask about your showroom and reception in English, Hindi or Hinglish.</p>
+        </div>
+      )}
+
+      {/* Before the first question the box is in the middle, with ideas below it; then it stays at the bottom. */}
       <div
         className={
           empty
@@ -253,11 +293,12 @@ export function Chat() {
         }
       >
         <form
+          ref={box}
           onSubmit={(e) => {
             e.preventDefault();
             void ask(draft);
           }}
-          className={`${empty ? "" : "mx-auto max-w-4xl"} rounded-card ${dragging ? "outline-2 outline-offset-8 outline-dashed outline-accent" : ""}`}
+          className={`mx-auto w-full max-w-3xl rounded-card ${dragging ? "outline-2 outline-offset-8 outline-dashed outline-accent" : ""}`}
         >
           {files.length > 0 && (
             <ul aria-label="Attached files" className="mb-2 flex flex-wrap gap-2">
@@ -281,7 +322,9 @@ export function Chat() {
             </ul>
           )}
           {note && <p role="status" className="mb-2 text-xs text-warning">{note}</p>}
-          <div className={`flex items-end gap-1 rounded-card border border-line-strong bg-raised p-2 transition-colors focus-within:border-fg ${empty ? "shadow-lift sm:p-3" : "shadow-card"}`}>
+          <div className={`relative flex flex-wrap items-end gap-1 rounded-card border border-line-strong bg-raised p-2 transition-colors focus-within:border-subtle ${empty ? "shadow-lift sm:p-3" : "shadow-card"}`}>
+            {/* A light runs around the box once when the page opens, and for as long as an answer is on its way. */}
+            {(empty || busy) && <span aria-hidden className={`ask-light ${busy ? "ask-light-on" : ""}`} />}
             <input
               ref={picker}
               type="file"
@@ -293,8 +336,8 @@ export function Chat() {
                 e.target.value = ""; // the same file can be chosen again
               }}
             />
-            <button type="button" aria-label="Attach photos or files" title="Attach photos or files" onClick={() => picker.current?.click()} className={`${button.ghost} size-12! shrink-0 px-0!`}>
-              <Paperclip size={20} aria-hidden />
+            <button type="button" aria-label="Attach photos or files" title="Attach photos or files" onClick={() => picker.current?.click()} className={`${button.ghost} h-12! shrink-0 ${empty ? "px-3!" : "w-12! px-0!"}`}>
+              <Paperclip size={20} aria-hidden /> {empty && "Add photo or file"}
             </button>
             <label htmlFor="question" className="sr-only">Your question</label>
             <textarea
@@ -318,34 +361,30 @@ export function Chat() {
                 attach(e.clipboardData.files);
               }}
               placeholder="Type your question"
-              className={`field-sizing-content max-h-40 min-h-12 w-full resize-none bg-transparent px-2 py-3 text-base leading-6 text-fg placeholder:text-subtle focus-visible:outline-none`}
+              className={`field-sizing-content max-h-40 min-h-12 min-w-0 resize-none ${empty ? "order-first basis-full sm:min-h-20" : "flex-1"} bg-transparent px-2 py-3 text-base leading-6 text-fg placeholder:text-subtle focus-visible:outline-none`}
             />
-            <button type="submit" aria-label="Send" disabled={busy || reading || (!draft.trim() && !ready.length)} className={`${button.primary} size-12! shrink-0 px-0!`}>
-              <ArrowUp size={20} aria-hidden />
+            {empty && <span className="ml-auto hidden self-center pr-3 text-xs text-subtle lg:block pointer-coarse:hidden">Press Enter to ask</span>}
+            <button type="submit" aria-label="Send" disabled={busy || reading || (!draft.trim() && !ready.length)} className={`${button.primary} h-12! shrink-0 disabled:bg-canvas disabled:text-subtle disabled:opacity-100 ${empty ? "ml-auto px-5! lg:ml-0 pointer-coarse:ml-auto" : "w-12! px-0!"}`}>
+              {empty && "Ask"} <ArrowUp size={20} aria-hidden />
             </button>
           </div>
         </form>
       </div>
       {empty && (
-        <section className="mt-10">
-          <h2 className="text-lg text-fg">Try one of these</h2>
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
-            {EXAMPLES.map(({ text, icon: Icon }) => (
-              <li key={text}>
-                <button
-                  type="button"
-                  onClick={() => void ask(text)}
-                  className={`${card} group flex h-full w-full items-center gap-4 p-4 text-left text-sm font-medium text-fg transition duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-lift sm:min-h-40 sm:flex-col sm:items-start sm:justify-between sm:p-5 sm:text-base`}
-                >
-                  <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-inner bg-sunken text-fg transition-colors duration-200 group-hover:bg-primary group-hover:text-on-primary">
-                    <Icon size={24} strokeWidth={1.75} aria-hidden />
-                  </span>
-                  {text}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <ul aria-label="Ideas" className="mx-auto mb-auto grid w-full max-w-3xl gap-x-10 pt-4 sm:grid-cols-2 sm:pb-6 sm:pt-8 lg:pb-16">
+          {EXAMPLES.map(({ topic, text, icon: Icon }) => (
+            <li key={text} className="border-b border-line sm:py-1">
+              <button type="button" onClick={() => void ask(text)} className="group -mx-3 flex w-[calc(100%+1.5rem)] items-center gap-4 rounded-inner px-3 py-3 text-left transition-colors hover:bg-surface active:bg-sunken">
+                <Icon size={20} strokeWidth={1.75} aria-hidden className="shrink-0 text-muted transition-colors group-hover:text-fg" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs text-muted">{topic}</span>
+                  <span className="block text-sm font-medium text-fg">{text}</span>
+                </span>
+                <ArrowRight size={16} aria-hidden className="shrink-0 text-subtle transition duration-200 group-hover:translate-x-1 group-hover:text-fg" />
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
       {panel && <Panel tab={panel} onTab={setPanel} onClose={() => setPanel(null)} current={chatId} onOpen={(id) => void openChat(id)} onDeleted={removed} />}
     </div>
@@ -398,6 +437,7 @@ function Answer({ message, onRetry, onUnsave, onMore }: { message: Message; onRe
           ))}
         </ul>
       )}
+      {!message.failed && <CopyText text={message.text} />}
       {!!message.saved?.length && (
         <ul aria-label="Saved from your message" className="mt-4 space-y-1">
           {message.saved.slice(0, SAVED_SHOWN).map((f) => (
@@ -419,6 +459,26 @@ function Answer({ message, onRetry, onUnsave, onMore }: { message: Message; onRe
         </ul>
       )}
     </div>
+  );
+}
+
+/** Copies an answer, for example to send it on in WhatsApp. */
+function CopyText({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(t);
+  }, [copied]);
+  return (
+    <button
+      type="button"
+      onClick={() => navigator.clipboard?.writeText(text).then(() => setCopied(true), () => {})}
+      className={`${button.ghost} -ml-2 mt-2`}
+    >
+      {copied ? <Check size={14} aria-hidden className="text-success" /> : <Copy size={14} aria-hidden />}
+      <span role="status">{copied ? "Copied" : "Copy"}</span>
+    </button>
   );
 }
 
