@@ -23,6 +23,8 @@ export function ThemeToggle() {
   function toggle() {
     if (next === "dark") document.documentElement.dataset.theme = "dark";
     else delete document.documentElement.dataset.theme;
+    // The phone's status bar follows our header.
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(document.documentElement).getPropertyValue("--k-surface").trim());
     try {
       localStorage.setItem("theme", next);
     } catch {
@@ -36,7 +38,7 @@ export function ThemeToggle() {
       onClick={toggle}
       aria-label={`Switch to ${next} theme`}
       title={`Switch to ${next} theme`}
-      className="inline-flex h-11 w-11 items-center justify-center lg:h-8 lg:w-8 rounded-button text-rail-muted transition-colors hover:bg-rail-raised hover:text-rail-fg"
+      className="inline-flex h-11 w-11 items-center justify-center lg:h-8 lg:w-8 rounded-button text-muted transition-colors hover:bg-sunken hover:text-fg"
     >
       {theme === "dark" ? <Sun size={20} aria-hidden /> : <Moon size={20} aria-hidden />}
     </button>

@@ -3,16 +3,29 @@
 // Authorization: Bearer <WORKER_TOKEN>.
 //   POST /embed  { texts: string[] }                      → { embeddings: number[][] }
 //   POST /clip   { path, start (ISO), seconds }           → { key, bytes }   (R2, watcher/search/…)
+//   POST /write  { system, prompt, schema, quick?, files? } → { answer, model, tokens }   (report words; quick = chat;
+//                files = photos or PDFs the owner attached in the chat, base64)
 //   GET  /health                                          → { ok: true }
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { settings } from "./settings.ts";
 import { embedTexts } from "./ai/embed.ts";
+import { writeJson } from "./ai/write.ts";
 import { cutAndStore, istParts } from "./clips.ts";
 import { log } from "./log.ts";
 
 const embedBody = z.object({ texts: z.array(z.string().min(1).max(2_000)).min(1).max(100) });
+const writeBody = z.object({
+  system: z.string().min(1).max(10_000),
+  prompt: z.string().min(1).max(100_000),
+  schema: z.record(z.string(), z.unknown()),
+  quick: z.boolean().default(false),
+  files: z
+    .array(z.object({ mime: z.enum(["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf"]), data: z.base64() }))
+    .max(1)
+    .default([]),
+});
 const clipBody = z.object({
   path: z.string().regex(/^[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/),
   start: z.iso.datetime({ offset: true }),
@@ -27,12 +40,12 @@ function authorized(req: IncomingMessage): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-async function readJson(req: IncomingMessage): Promise<unknown> {
+async function readJson(req: IncomingMessage, maxBytes = 1_000_000): Promise<unknown> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const c of req) {
     size += (c as Buffer).length;
-    if (size > 1_000_000) throw new Error("body too large");
+    if (size > maxBytes) throw new Error("body too large");
     chunks.push(c as Buffer);
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
@@ -52,6 +65,14 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     const body = embedBody.safeParse(await readJson(req));
     if (!body.success) return send(res, 400, { error: "invalid body" });
     return send(res, 200, { embeddings: await embedTexts(body.data.texts) });
+  }
+
+  if (req.method === "POST" && url.pathname === "/write") {
+    const body = writeBody.safeParse(await readJson(req, 7_000_000));
+    if (!body.success) return send(res, 400, { error: "invalid body" });
+    const r = await writeJson(body.data.system, body.data.prompt, body.data.schema, body.data.quick, body.data.files);
+    log.info("server", `${body.data.files.length ? "attached file" : body.data.quick ? "chat" : "report words"} · ${r.model} · ${r.ms} ms, ${r.inputTokens}/${r.outputTokens} tokens`);
+    return send(res, 200, r);
   }
 
   if (req.method === "POST" && url.pathname === "/clip") {

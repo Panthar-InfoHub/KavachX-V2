@@ -6,22 +6,15 @@ import { ChevronRight } from "lucide-react";
 import { card, dot, EmptyState, PageHeader, Shimmer, tag } from "../ui";
 import { RuleForm } from "./rule-form";
 import { RuleButtons } from "./rule-buttons";
+import { tabTitle } from "../menu";
 
-export const metadata = { title: "Rules · Kavach X" };
+export const metadata = { title: tabTitle("/rules") };
 export const maxDuration = 30;
 
 export default function RulesPage() {
   return (
     <div>
-      <PageHeader
-        title="Rules"
-        intro={
-          <>
-            Describe what should raise an alert, in plain English. Rules only run while that camera&apos;s
-            AI is switched on.
-          </>
-        }
-      />
+      <PageHeader href="/rules" />
       <Suspense fallback={<Shimmer className="h-72" />}>
         <RulesContent />
       </Suspense>
@@ -47,7 +40,7 @@ async function RulesContent() {
 
   return (
     <div className="grid gap-8 xl:grid-cols-[384px_minmax(0,1fr)] xl:items-start">
-      <div className="xl:sticky xl:top-8">
+      <div className="xl:sticky xl:top-3">
         <RuleForm cameras={cameras.map((c) => ({ id: c.id, name: c.name }))} />
       </div>
 
@@ -57,8 +50,8 @@ async function RulesContent() {
             effectiveEngine(cam, master) === "WATCHER" ? cam.isOn : cam.aiState === "on" || cam.aiState === "starting";
           return (
             <section key={cam.id} aria-labelledby={`cam-${cam.id}`}>
-              <div className="mb-4 flex flex-wrap items-center gap-3">
-                <h2 id={`cam-${cam.id}`} className="text-lg capitalize text-fg">
+              <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <h2 id={`cam-${cam.id}`} className="text-xl capitalize text-fg">
                   {cam.name}
                 </h2>
                 <span className={live ? tag.success : tag.neutral}>
@@ -68,14 +61,14 @@ async function RulesContent() {
               </div>
 
               {cam.rules.length === 0 ? (
-                <EmptyState title="No rules for this camera yet">Use the form to create the first one.</EmptyState>
+                <EmptyState title="No watch rules for this camera yet">Use the form to create the first one.</EmptyState>
               ) : (
                 <ul className={`${card} divide-y divide-line`}>
                   {cam.rules.map((r) => (
-                    <li key={r.id} className="p-4 sm:px-6">
+                    <li key={r.id} className="p-5 sm:px-6">
                       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0">
-                          <p className={`text-base font-medium first-letter:uppercase ${r.status === "active" ? "text-fg" : "text-muted"}`}>{r.textAsTyped}</p>
+                          <p className={`font-display text-base font-semibold first-letter:uppercase ${r.status === "active" ? "text-fg" : "text-muted"}`}>{r.textAsTyped}</p>
                           <p className="mt-1 flex flex-wrap items-center gap-x-4 text-xs text-muted">
                             <span className="inline-flex items-center gap-1">
                               <span

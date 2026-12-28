@@ -1,74 +1,89 @@
-// Reports: two ready-made PDF reports for Sneh Automobiles (files in public/reports,
-// built by scripts/reports/build-reports.mts). Static page — no database, no AI calls.
-import { Download } from "lucide-react";
-import Image from "next/image";
-import { button, card, PageHeader } from "../ui";
+// Business Reports: two PDFs made from the real figures (lib/report). Made on the first download of a day.
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { dayLong, period } from "@/lib/report/format";
+import { periods } from "@/lib/report/report";
+import { Check } from "lucide-react";
+import { BUSINESS } from "@/lib/report/business";
+import { card, PageHeader } from "../ui";
+import { DownloadButton } from "./download-button";
+import { tabTitle } from "../menu";
 
-export const metadata = { title: "Reports · Kavach X" };
+export const metadata = { title: tabTitle("/reports") };
 
-const reports = [
-  {
-    id: "daily",
-    title: "Last day",
-    period: "Sunday, 13 December 2026",
-    summary:
-      "What the cameras saw at the workshop reception: the evening rush, desk staffing, the night check, rule alerts and camera health, with Kavach AI's advice.",
-    cover: "/reports/cover-daily.png",
-    pages: 5,
-    href: "/reports/sneh-automobiles-daily-2026-12-13.pdf",
-    file: "Sneh-Automobiles-daily-report-13-Dec-2026.pdf",
-    primary: true,
-  },
-  {
-    id: "monthly",
-    title: "Last 30 days",
-    period: "14 November – 13 December 2026",
-    summary:
-      "Footfall trends, busy hours, showroom vs workshop, service-desk waits and staffing, security and rule performance, with a 30-day plan from Kavach AI.",
-    cover: "/reports/cover-monthly.png",
-    pages: 7,
-    href: "/reports/sneh-automobiles-30-days-2026-11-14-to-2026-12-13.pdf",
-    file: "Sneh-Automobiles-30-day-report-14-Nov-to-13-Dec-2026.pdf",
-    primary: false,
-    note: "Illustrative figures based on a sample period.",
-  },
-];
+const INSIDE = {
+  daily: ["Opening and closing times", "Busy and quiet hours", "Desk cover and the longest gaps", "After hours and alerts", "Five changes to make this week"],
+  monthly: ["How the days compare", "Usual busy and quiet hours", "Average opening and closing times", "After hours and alerts", "Plans for the week and the next months"],
+};
 
 export default function ReportsPage() {
   return (
     <div>
-      <PageHeader
-        title="Reports"
-        intro="Business insights for Sneh Automobiles, written by Kavach AI from your cameras. Download a report as a PDF to read, print or share."
-      />
-      <ul className="grid gap-6 xl:grid-cols-2">
-        {reports.map((r) => (
-          <li key={r.id} className={`${card} flex flex-col overflow-hidden sm:flex-row`}>
-            {/* The report's own first page. */}
-            <div className="flex shrink-0 items-center justify-center bg-sunken p-6 sm:w-56">
-              <Image
-                src={r.cover}
-                alt={`First page of the ${r.title.toLowerCase()} report`}
-                width={496}
-                height={702}
-                className="h-auto w-36 border border-line sm:w-full"
-              />
-            </div>
-            <div className="flex flex-1 flex-col p-4 sm:p-6">
-              <h2 className="text-lg text-fg">{r.title}</h2>
-              <p className="mt-2 text-sm font-medium text-muted">{r.period}</p>
-              <p className="mt-4 text-sm text-muted">{r.summary}</p>
-              {r.note && <p className="mt-3 text-sm font-medium text-warning">{r.note}</p>}
-              <div className="mt-auto flex flex-wrap items-center gap-4 pt-6">
-                <a href={r.href} download={r.file} className={r.primary ? button.primary : button.secondary}>
-                  <Download size={16} aria-hidden /> Download report
-                </a>
-                <span className="text-xs text-muted">PDF, {r.pages} pages</span>
-              </div>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <PageHeader href="/reports" intro="Sneh Automobiles in plain words, with advice on what to do next. Read it, print it or share it." />
+      <Suspense fallback={<ReportsLoading />}>
+        <Reports />
+      </Suspense>
     </div>
+  );
+}
+
+function ReportsLoading() {
+  return (
+    <div className="grid gap-6 lg:grid-cols-2" aria-hidden>
+      <div className={`${card} h-96 animate-pulse motion-reduce:animate-none`} />
+      <div className={`${card} h-96 animate-pulse motion-reduce:animate-none`} />
+    </div>
+  );
+}
+
+async function Reports() {
+  await connection();
+  const p = await periods(new Date());
+  if (!p.daily || !p.monthly) {
+    return <p className={`${card} p-6 text-sm text-muted`}>There are no figures yet. Your first report will be ready the day after a camera has been on during working hours.</p>;
+  }
+  const days = Math.round((Date.parse(p.monthly.to) - Date.parse(p.monthly.from)) / 86_400_000) + 1;
+  return (
+    <ul className="grid gap-6 lg:grid-cols-2">
+      <Report
+        kind="daily"
+        title="Day report"
+        when={dayLong(p.daily.to)}
+        note={p.daily.to === p.daily.yesterday ? undefined : "There are no figures for yesterday, so this is the last day that has them."}
+      />
+      <Report
+        kind="monthly"
+        title="Month report"
+        when={period(p.monthly.from, p.monthly.to)}
+        note={days < 30 ? `Figures start on ${dayLong(p.monthly.from)}, so this covers ${days} ${days === 1 ? "day" : "days"} for now.` : undefined}
+      />
+    </ul>
+  );
+}
+
+function Report({ kind, title, when, note }: { kind: "daily" | "monthly"; title: string; when: string; note?: string }) {
+  return (
+    <li className={`${card} flex flex-col p-2`}>
+      {/* The front page of the report. */}
+      <div className="flex min-h-48 flex-col rounded-inner bg-sunken p-5 sm:p-6">
+        <p className="text-sm text-muted">{BUSINESS.name}</p>
+        <h2 className="mt-2 max-w-72 text-xl sm:text-2xl">{title}</h2>
+        <p className="mt-auto pt-6 text-base font-medium">{when}</p>
+      </div>
+      <div className="flex flex-1 flex-col p-3 pt-6 sm:p-6">
+        {note && <p className="mb-5 text-sm text-muted">{note}</p>}
+        <ul className="mb-8 space-y-3">
+          {INSIDE[kind].map((x) => (
+            <li key={x} className="flex gap-3 text-sm text-fg">
+              <Check size={18} aria-hidden className="mt-0.5 shrink-0 text-subtle" />
+              {x}
+            </li>
+          ))}
+        </ul>
+        <div className="mt-auto">
+          <DownloadButton kind={kind} primary={kind === "daily"} name={title.toLowerCase()} />
+        </div>
+      </div>
+    </li>
   );
 }

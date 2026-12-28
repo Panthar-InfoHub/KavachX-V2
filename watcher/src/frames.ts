@@ -59,6 +59,9 @@ export class FrameSource {
       "-an",
       "-vf", `fps=1/${settings.frameIntervalS}`,
       "-q:v", "4",
+      // One encoder thread: with more, ffmpeg holds every picture back until the next one is taken, so
+      // pictures arrived (and were stamped) a whole interval late (measured 28 Dec: 11 s → 1 s).
+      "-threads:v", "1",
       "-f", "image2pipe", "-c:v", "mjpeg",
       "pipe:1",
     ];

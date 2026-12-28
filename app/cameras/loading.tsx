@@ -1,5 +1,5 @@
 import { PageSkeleton } from "../page-skeleton";
 
 export default function Loading() {
-  return <PageSkeleton title="Cameras" />;
+  return <PageSkeleton href="/cameras" />;
 }

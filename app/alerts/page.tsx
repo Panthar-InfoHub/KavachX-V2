@@ -10,18 +10,16 @@ import { EmptyState, PageHeader } from "../ui";
 import { Footage } from "../footage";
 import { WallSkeleton } from "../page-skeleton";
 import { AlertCard, AutoRefresh, FilterSelect, Tab } from "./client-bits";
+import { tabTitle } from "../menu";
 
-export const metadata = { title: "Alerts · Kavach X" };
+export const metadata = { title: tabTitle("/alerts") };
 
 type Search = { camera?: string; type?: string; review?: string };
 
 export default function AlertsPage(props: PageProps<"/alerts">) {
   return (
     <div>
-      <PageHeader
-        title="Alerts"
-        intro="What your rules and the camera health check caught, newest first. New alerts appear on their own."
-      />
+      <PageHeader href="/alerts" />
       <Suspense fallback={<WallSkeleton />}>
         <AlertsContent searchParams={props.searchParams} />
       </Suspense>
@@ -85,7 +83,7 @@ async function AlertsContent({ searchParams }: { searchParams: PageProps<"/alert
         className="mb-8 flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-6 md:border-b md:border-line"
       >
         {/* Phones: one switch as wide as the screen, all four choices always visible. Wider: a row of tabs. */}
-        <div className="order-last flex gap-1 rounded-card bg-sunken p-1 md:order-first md:shrink-0 md:gap-6 md:rounded-none md:bg-transparent md:p-0">
+        <div className="order-last flex gap-1 rounded-inner bg-sunken p-1 md:order-first md:shrink-0 md:gap-6 md:rounded-none md:bg-transparent md:p-0">
           <Tab href={link({ review: undefined })} on={!sp.review} count={total}>All</Tab>
           <Tab href={link({ review: "unreviewed" })} on={sp.review === "unreviewed"} count={count("unreviewed")}>To review</Tab>
           <Tab href={link({ review: "correct" })} on={sp.review === "correct"} count={count("correct")}>Correct</Tab>
@@ -116,16 +114,16 @@ async function AlertsContent({ searchParams }: { searchParams: PageProps<"/alert
         <EmptyState title={filtered ? "No alerts match these filters" : "No alerts yet"}>
           {filtered
             ? "Try another camera, type or review tab."
-            : "Create a rule and switch a camera's AI on. Alerts will show up here."}
+            : "Create a watch rule and switch a camera's AI on. Alerts will show up here."}
         </EmptyState>
       ) : (
-        <div className="space-y-10">
+        <div className="space-y-12">
           {days.map((d) => {
             const health = d.alerts.filter((a) => a.type === "SYSTEM");
             const rules = d.alerts.filter((a) => a.type === "SOP");
             return (
               <section key={d.key} aria-labelledby={`day-${d.key}`}>
-                <h2 id={`day-${d.key}`} className="mb-4 text-lg text-fg">
+                <h2 id={`day-${d.key}`} className="mb-5 text-xl text-fg">
                   {d.label}
                 </h2>
                 {health.length > 0 && (
@@ -162,7 +160,7 @@ async function AlertsContent({ searchParams }: { searchParams: PageProps<"/alert
                             )
                           }
                         >
-                          <h3 className="font-sans text-base font-medium tracking-normal text-fg first-letter:uppercase">
+                          <h3 className="line-clamp-2 text-base leading-snug text-fg first-letter:uppercase" title={title}>
                             {title}
                           </h3>
                           <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted">

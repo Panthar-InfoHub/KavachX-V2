@@ -20,7 +20,7 @@ const OPTIONS: { value: Engine; name: string; lines: string[] }[] = [
   },
 ];
 
-/** The master switch: which engine every camera set to "Follow Settings" uses. */
+/** The master switch: which engine every camera set to "Follow Control Room" uses. */
 export function MasterSwitch({ current }: { current: Engine }) {
   const [pending, startTransition] = useTransition();
   const [target, setTarget] = useState<Engine | null>(null);
@@ -53,12 +53,12 @@ export function MasterSwitch({ current }: { current: Engine }) {
               aria-checked={on}
               disabled={pending}
               onClick={() => pick(o.value)}
-              className={`rounded-card border p-4 text-left transition-colors disabled:cursor-wait ${
+              className={`flex flex-col justify-start rounded-inner border p-5 text-left transition-colors disabled:cursor-wait ${
                 on ? "border-accent bg-accent-soft" : "border-line-strong bg-raised hover:border-subtle"
               }`}
             >
               <span className="flex items-center justify-between gap-2">
-                <span className="text-sm font-medium text-fg">{o.name}</span>
+                <span className="font-display text-base font-semibold text-fg">{o.name}</span>
                 {on &&
                   (pending ? (
                     <Loader2 size={16} aria-hidden className="animate-spin text-accent-text" />

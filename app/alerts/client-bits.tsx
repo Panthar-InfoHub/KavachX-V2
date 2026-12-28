@@ -57,7 +57,7 @@ function TabBody({ on, count, children }: { on: boolean; count: number; children
   const { pending } = useLinkStatus();
   return (
     <span
-      className={`flex h-14 flex-col items-center justify-center whitespace-nowrap rounded-button border px-1 text-xs transition-colors md:h-10 md:flex-row md:gap-2 md:rounded-none md:border-x-0 md:border-b-2 md:border-t-0 md:bg-transparent md:px-0 md:text-sm md:pointer-coarse:h-12 ${
+      className={`flex h-14 flex-col items-center justify-center whitespace-nowrap rounded-button border px-1 text-xs transition-colors md:h-12 md:flex-row md:gap-2 md:rounded-none md:border-x-0 md:border-b-3 md:border-t-0 md:bg-transparent md:px-0 md:text-sm md:pointer-coarse:h-12 ${
         on || pending
           ? "border-line-strong bg-raised font-medium text-fg md:border-accent"
           : "border-transparent text-muted hover:text-fg"
@@ -93,7 +93,7 @@ export function FilterSelect(props: {
           router.push(next.href, { scroll: false });
         });
       }}
-      className={`h-10 min-w-0 flex-1 md:h-8 md:flex-initial rounded-button border border-line-strong bg-raised px-2 text-xs pointer-coarse:h-11 pointer-coarse:flex-1 pointer-coarse:text-sm capitalize text-fg hover:border-subtle ${
+      className={`h-10 min-w-0 flex-1 md:flex-initial md:px-3 rounded-button border border-line-strong bg-raised px-2 text-xs pointer-coarse:h-11 pointer-coarse:flex-1 pointer-coarse:text-sm capitalize text-fg hover:border-subtle ${
         pending ? "opacity-50" : ""
       }`}
     >
@@ -130,7 +130,7 @@ export function AlertCard(props: { alertId: string; review: Review; picture: Rea
   return (
     <li className={`${card} flex flex-col overflow-hidden`}>
       {props.picture}
-      <div className="flex flex-1 flex-col p-4">
+      <div className="flex flex-1 flex-col p-5">
         {props.children}
         <div className="mt-auto flex min-h-12 flex-wrap items-center gap-2 pt-4">
           {shown === "unreviewed" ? (

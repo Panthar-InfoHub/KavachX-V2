@@ -44,8 +44,8 @@ export function InstallApp() {
   if (how === "none") return null;
   if (how === "ios") {
     return (
-      <p className="rounded-card bg-rail-raised p-4 text-sm text-rail-muted">
-        <span className="font-medium text-rail-fg">Install as an app:</span> tap Share in your browser, then Add to Home
+      <p className="rounded-card bg-sunken p-4 text-sm text-muted">
+        <span className="font-medium text-fg">Install as an app:</span> tap Share in your browser, then Add to Home
         Screen.
       </p>
     );
@@ -65,7 +65,7 @@ export function InstallApp() {
         setBusy(false);
         window.dispatchEvent(new Event("kavach-install"));
       }}
-      className="flex h-12 w-full items-center justify-center gap-2 rounded-button bg-rail-fg text-sm font-medium text-rail disabled:opacity-60"
+      className="flex h-12 w-full items-center justify-center gap-2 rounded-button bg-primary text-sm font-medium text-on-primary disabled:opacity-60"
     >
       <Download size={16} aria-hidden /> Install app
     </button>

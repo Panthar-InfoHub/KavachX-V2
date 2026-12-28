@@ -1,3 +1,6 @@
+> **Old (Dec 2026).** The Reports page now makes real reports itself: see `lib/report/`. This builder and its
+> two PDFs (13 Dec, and the 30-day sample) are no longer shown on the site.
+
 # Sneh Automobiles reports
 
 The Reports page (`app/reports/page.tsx`) offers two PDFs from `public/reports/`.

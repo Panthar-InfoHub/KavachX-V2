@@ -100,7 +100,7 @@ export async function createRule(input: {
   if (!classic) {
     return {
       ok: true,
-      message: cam.isOn ? "Rule is active — alerts will appear on the Alerts page." : "Rule saved. It works while this camera's AI is on.",
+      message: cam.isOn ? "Rule is active — alerts will appear in Smart Alerts." : "Rule saved. It works while this camera's AI is on.",
     };
   }
 
@@ -115,7 +115,7 @@ export async function createRule(input: {
   const live = cam.aiState === "on" || cam.aiState === "starting";
   return {
     ok: true,
-    message: live ? "Rule is active — alerts will appear on the Alerts page." : "Rule saved. It works while this camera's AI is on.",
+    message: live ? "Rule is active — alerts will appear in Smart Alerts." : "Rule saved. It works while this camera's AI is on.",
   };
 }
 

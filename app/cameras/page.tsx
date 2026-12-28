@@ -19,8 +19,9 @@ import { cameraProblem, PROBLEMS, WATCHER_SILENT_MS } from "@/lib/problems";
 import { currentProblems, problemKey } from "@/lib/current-problems";
 import { Problem } from "../problem";
 import type { AiEngine, Camera } from "@/lib/generated/prisma/client";
+import { tabTitle } from "../menu";
 
-export const metadata = { title: "Cameras · Kavach X" };
+export const metadata = { title: tabTitle("/cameras") };
 // The On switch checks the VM and starts the AI — allow up to 60 s.
 export const maxDuration = 60;
 
@@ -28,13 +29,8 @@ export default function CamerasPage() {
   return (
     <div>
       <PageHeader
-        title="Cameras"
-        intro={
-          <>
-            See what the AI sees, and switch it on or off. The new engine costs a few cents per hour; the classic
-            engine costs about $1 per hour and switches off after {formatLimit(MAX_ON_MINUTES)}.
-          </>
-        }
+        href="/cameras"
+        intro={`See what each camera sees, and switch its AI on or off. The classic engine costs about $1 per hour and switches itself off after ${formatLimit(MAX_ON_MINUTES)}.`}
       />
       <Suspense fallback={<LoadingCameras />}>
         <CameraList />
@@ -81,7 +77,7 @@ async function CameraList() {
     <>
       <AutoRefresh latestId={newest?.id ?? null} problems={problemKey(problems)} classicOn={classicOn > 0} />
       {/* One line: how many are watching, and the credit (it decides whether classic can switch on). */}
-      <section aria-label="Summary" className={`${card} mb-6 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 px-4 py-3 text-sm sm:px-6`}>
+      <section aria-label="Summary" className={`${card} mb-6 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 px-5 py-4 text-sm sm:px-8`}>
         <p className="text-muted">
           AI on for{" "}
           <span className="font-medium text-fg tabular">
@@ -99,8 +95,8 @@ async function CameraList() {
       ) : (
         <ul className="space-y-6">
           {view.map(({ cam, engine, state, problem, health }) => (
-            <li key={cam.id} className={`${card} overflow-hidden md:grid md:grid-cols-[minmax(0,9fr)_minmax(0,11fr)]`}>
-              <figure className="relative bg-rail md:flex md:flex-col">
+            <li key={cam.id} className={`${card} overflow-hidden p-2 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]`}>
+              <figure className="relative overflow-hidden rounded-inner bg-rail md:flex md:flex-col">
                 <div className="md:flex-1">
                   <Footage
                     fill
@@ -115,7 +111,7 @@ async function CameraList() {
                   </figcaption>
                 )}
               </figure>
-              <div className="flex min-w-0 flex-col p-4 sm:p-6">
+              <div className="flex min-w-0 flex-col p-3 pt-5 sm:p-6">
               <CameraControls
                 cameraId={cam.id}
                 engine={engine}
@@ -133,7 +129,7 @@ async function CameraList() {
                 }
                 heading={
                   <div className="min-w-0">
-                    <h2 className="text-lg capitalize text-fg">{cam.name}</h2>
+                    <h2 className="text-xl capitalize text-fg">{cam.name}</h2>
                     <p className="mt-1 text-xs text-subtle">
                       Channel {cam.channel}, {cam.site}
                     </p>

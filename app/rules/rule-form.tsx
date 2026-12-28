@@ -36,11 +36,11 @@ export function RuleForm({ cameras }: { cameras: { id: string; name: string }[] 
   const tooShort = text.trim().length < 5;
 
   return (
-    <form onSubmit={submit} className={`${card} p-4 sm:p-6`} aria-labelledby="new-rule">
+    <form onSubmit={submit} className={`${card} p-5 sm:p-6`} aria-labelledby="new-rule">
       <h2 id="new-rule" className="text-lg text-fg">
-        New rule
+        New watch rule
       </h2>
-      <p className="mt-1 text-sm text-muted">The AI raises an alert with a clip when this happens.</p>
+      <p className="mt-1 text-sm text-muted">It runs while that camera&apos;s AI is on.</p>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-[1fr_128px]">
         <div>
@@ -108,7 +108,7 @@ export function RuleForm({ cameras }: { cameras: { id: string; name: string }[] 
       <div className="mt-6 flex flex-col gap-3">
         <button type="submit" disabled={pending || tooShort || !cameraId} className={`${button.primary} w-full`}>
           {pending && <Loader2 size={16} aria-hidden className="animate-spin" />}
-          {pending ? "Creating…" : "Create rule"}
+          {pending ? "Creating…" : "Create watch rule"}
         </button>
         {result &&
           (result.ok ? (

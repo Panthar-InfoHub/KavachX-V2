@@ -16,7 +16,7 @@ export interface Moment {
   bestAt: number; // unix seconds of the best-matching picture (the clip is cut around it)
 }
 
-/** Nearest descriptions fetched before grouping. */
+/** Nearest descriptions fetched before grouping (the Search page asks for more). */
 const NEAREST = 60;
 /** Matching pictures at most this far apart belong to the same moment. */
 const SAME_MOMENT_S = 60;
@@ -31,6 +31,7 @@ export async function searchDescriptions(opts: {
   cameraIds: string[];
   from?: Date | null;
   to?: Date | null;
+  nearest?: number;
 }): Promise<Moment[]> {
   if (!opts.cameraIds.length) return [];
   const [[vector], cameras] = await Promise.all([
@@ -48,7 +49,7 @@ export async function searchDescriptions(opts: {
       AND "cameraId" IN (${Prisma.join(opts.cameraIds)})
       AND "capturedAt" BETWEEN ${from} AND ${to}
     ORDER BY "embedding" <=> ${q}::halfvec
-    LIMIT ${NEAREST}`;
+    LIMIT ${opts.nearest ?? NEAREST}`;
 
   const names = new Map(cameras.map((c) => [c.id, c.name]));
   const hits = rows.filter((r) => Number(r.score) >= MIN_SCORE).sort((a, b) => +a.capturedAt - +b.capturedAt);

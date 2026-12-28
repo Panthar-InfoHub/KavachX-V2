@@ -65,6 +65,13 @@ export const settings = {
   /** Safety cap: AI calls per camera per day (IST). */
   dailyCapPerCamera: num("DAILY_CAP_PER_CAMERA", 5000),
 
+  // Business reports (words only; the app calculates every number)
+  writeModel: str("WRITE_MODEL", "gemini-3.5-flash"),
+  writeTimeoutMs: num("WRITE_TIMEOUT_MS", 80_000),
+  // Business chat: quick answers (two short calls per question)
+  chatModel: str("CHAT_MODEL", "gemini-3.1-flash-lite"),
+  chatTimeoutMs: num("CHAT_TIMEOUT_MS", 20_000),
+
   // Search (Phase 7)
   embedModel: str("EMBED_MODEL", "gemini-embedding-2"),
   embedDims: num("EMBED_DIMS", 768),

@@ -43,3 +43,15 @@ export async function embedOnVm(texts: string[]): Promise<number[][]> {
 export async function clipOnVm(path: string, start: Date, seconds: number): Promise<{ key: string; bytes: number }> {
   return call("/clip", { path, start: start.toISOString(), seconds }, 60_000);
 }
+
+/** Words from the AI in the given JSON shape. quick = the faster model, for the chat. files = one photo or PDF (base64) to read. */
+export async function writeOnVm(system: string, prompt: string, schema: unknown, quick = false, files: { mime: string; data: string }[] = []): Promise<unknown> {
+  const ask = (timeoutMs: number) => call<{ answer: unknown }>("/write", { system, prompt, schema, quick, files }, timeoutMs);
+  if (!quick) return (await ask(90_000)).answer;
+  // A quick answer takes 1 to 3 s. Now and then a connection hangs (28 Dec): a new one is faster than waiting.
+  const r = await ask(11_000).catch((e: Error) => {
+    if (e.name !== "TimeoutError") throw e;
+    return ask(21_000);
+  });
+  return r.answer;
+}

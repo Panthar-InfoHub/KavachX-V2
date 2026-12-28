@@ -75,7 +75,7 @@ export function Footage(props: {
               tabIndex={-1}
               onLoadedMetadata={play === "loop" ? start : undefined}
               onError={() => setFailed(true)}
-              className="absolute inset-0 h-full w-full object-cover"
+              className={`absolute inset-0 h-full w-full object-cover ${footage.cover ? "" : "transition-transform duration-500 ease-out hover:scale-[1.03]"}`}
             />
           )}
           {/* Same place as on the clip page: covers the classic engine's watermark. */}

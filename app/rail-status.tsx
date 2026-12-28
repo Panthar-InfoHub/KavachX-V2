@@ -32,21 +32,21 @@ export async function ReviewCount() {
 export async function WatchingNow() {
   await connection();
   const [data, problems] = await Promise.all([watching(), currentProblems().catch(() => [])]);
-  if (!data) return <span className="text-xs text-rail-muted">Camera status unavailable</span>;
+  if (!data) return <span className="text-xs text-muted">Camera status unavailable</span>;
   const [master, cameras] = data;
   const on = cameras.filter((c) => (effectiveEngine(c, master) === "WATCHER" ? c.isOn : c.aiState === "on")).length;
   const broken = problems.reduce((n, p) => n + p.cameras.length, 0);
   if (broken > 0) {
     return (
-      <Link href="/cameras" className="flex items-center gap-2 rounded-button text-xs font-medium text-rail-fg hover:underline">
-        <TriangleAlert size={14} aria-hidden className="shrink-0 text-mark" />
+      <Link href="/cameras" className="flex items-center gap-2 rounded-button text-xs font-medium text-fg hover:underline">
+        <TriangleAlert size={14} aria-hidden className="shrink-0 text-warning" />
         Problem on {broken} {broken === 1 ? "camera" : "cameras"}
       </Link>
     );
   }
   return (
-    <span className="flex items-center gap-2 text-xs text-rail-muted">
-      <span aria-hidden className={`h-2 w-2 rounded-full ${on > 0 ? "bg-mark" : dot.neutral}`} />
+    <span className="flex items-center gap-2 text-xs text-muted">
+      <span aria-hidden className={`h-2 w-2 rounded-full ${on > 0 ? dot.success : dot.neutral}`} />
       AI on for {on} of {cameras.length} cameras
     </span>
   );

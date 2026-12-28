@@ -15,7 +15,7 @@ import { clipOnVm } from "@/lib/vm-worker";
 import { clockSeconds, fullDate } from "@/lib/when";
 import { WATCHER_CLIP_DAYS } from "@/lib/worker";
 
-export const metadata = { title: "Clip · Kavach X" };
+export const metadata = { title: "Replay | Kavach X" };
 // Saving a clip to R2 runs after the page is sent (~10 s); allow time for it.
 export const maxDuration = 60;
 
@@ -88,7 +88,7 @@ function Frame(props: { title: string; subtitle?: string; fallback: string; what
         </div>
         <div className="min-w-0 xl:col-start-1 xl:row-span-2 xl:row-start-1">{props.body}</div>
         {props.what && (
-          <div className="border-t border-line pt-6 xl:col-start-2">
+          <div className="rounded-card bg-surface p-5 shadow-card border border-line xl:col-start-2 xl:self-start">
             {/* The rule, and what the AI said it saw. */}
             <h2 className="text-lg text-fg first-letter:uppercase">{props.what.rule}</h2>
             <p className="mt-3 text-base text-muted">{props.what.reason}</p>

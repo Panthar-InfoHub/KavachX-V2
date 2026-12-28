@@ -1,19 +1,27 @@
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
 import Link from "next/link";
 import Form from "next/form";
 import { cacheLife } from "next/cache";
 import { ChevronLeft, ChevronRight, Loader2, Play, Search as SearchIcon } from "lucide-react";
 import { clock, dayLabel } from "@/lib/when";
-import { button, card, EmptyState, ErrorNote, field, fieldBase, label, PageHeader, Shimmer } from "../ui";
+import { button, card, EmptyState, ErrorNote, field, fieldBase, label, PageHeader, Shimmer, tag } from "../ui";
 import { SearchButton } from "./search-button";
 import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { runSearch } from "@/lib/search";
+import { runSearch, type Hit, type SearchResult } from "@/lib/search";
+import { tabTitle } from "../menu";
 
-export const metadata = { title: "Search · Kavach X" };
+export const metadata = { title: tabTitle("/search") };
 export const maxDuration = 30;
 
 const PAGE_SIZE = 10;
+/** How long the video itself is kept (hours); the notes stay longer. Same as on the clip page. */
+const RECORDING_HOURS = Number(process.env.RECORDING_HOURS) || 48;
+const MATCH = {
+  clear: { name: "Clear match", style: tag.success },
+  possible: { name: "Possible match", style: tag.warning },
+  similar: { name: "Similar", style: tag.neutral },
+};
 
 const examples = [
   "person standing at the reception desk",
@@ -29,16 +37,8 @@ type Search = { q?: string; camera?: string; date?: string; from?: string; to?: 
 export default function SearchPage(props: PageProps<"/search">) {
   return (
     <div>
-      <PageHeader
-        title="Search"
-        intro={
-          <>
-            Describe a moment in plain English. Search covers the times a camera&apos;s AI was on, even if it is
-            off now.
-          </>
-        }
-      />
-      <Suspense fallback={<Shimmer className="h-48" />}>
+      <PageHeader href="/search" />
+      <Suspense fallback={<div aria-hidden className={`${card} h-64`} />}>
         <SearchContent searchParams={props.searchParams} />
       </Suspense>
     </div>
@@ -106,13 +106,13 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
 
         {!q && (
           <div className="mt-6 border-t border-line pt-6">
-            <h2 className="font-sans text-sm font-medium tracking-normal text-fg">Not sure what to ask? Try one of these</h2>
+            <h2 className="font-sans text-sm font-medium tracking-normal text-fg">Try one of these</h2>
             <ul className="mt-3 flex flex-wrap gap-2">
               {examples.map((ex) => (
                 <li key={ex}>
                   <Link
                     href={`/search?q=${encodeURIComponent(ex)}`}
-                    className="inline-flex min-h-10 items-center rounded-full py-2 bg-accent-soft px-4 text-sm text-accent-text transition-colors hover:bg-accent hover:text-on-accent"
+                    className="inline-flex min-h-10 items-center rounded-full bg-sunken px-4 py-2 text-sm text-fg transition-colors hover:bg-primary hover:text-on-primary"
                   >
                     {ex}
                   </Link>
@@ -129,7 +129,7 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
           fallback={
             <div aria-busy="true" className="mt-8 space-y-3">
               <p role="status" className="flex items-center gap-2 text-sm text-muted">
-                <Loader2 size={16} aria-hidden className="animate-spin" /> Searching…
+                <Loader2 size={16} aria-hidden className="animate-spin" /> Looking through your moments…
               </p>
               <Shimmer className="h-96" />
             </div>
@@ -146,27 +146,32 @@ async function SearchContent({ searchParams }: { searchParams: PageProps<"/searc
  * The same search is remembered for 1 minute, so Next/Previous page and going back
  * don't ask the AI service again (~2 s each time).
  */
-async function cachedSearch(q: string, cameraId: string | null, fromIso: string | null, toIso: string | null) {
+async function cachedSearch(
+  q: string,
+  cameraId: string | null,
+  fromIso: string | null,
+  toIso: string | null
+): Promise<SearchResult & { error: string | null }> {
   "use cache";
   cacheLife({ stale: 60, revalidate: 60, expire: 120 });
   try {
-    const hits = await runSearch({
+    const result = await runSearch({
       q,
       cameraId: cameraId ?? undefined,
       from: fromIso ? new Date(fromIso) : undefined,
       to: toIso ? new Date(toIso) : undefined,
     });
-    return { hits, error: null };
+    return { ...result, error: null };
   } catch (e) {
     // Returned, not thrown: an error thrown out of a cached function loses its message on the live site.
-    return { hits: [], error: (e as Error).message };
+    return { hits: [], checked: true, more: false, error: (e as Error).message };
   }
 }
 
 async function Results({ sp, q }: { sp: Search; q: string }) {
   const { from, to } = timeRange(sp.date, sp.from, sp.to);
 
-  const { hits, error } = await cachedSearch(
+  const { hits, checked, more, error } = await cachedSearch(
     q,
     sp.camera || null,
     from?.toISOString() ?? null,
@@ -175,7 +180,7 @@ async function Results({ sp, q }: { sp: Search; q: string }) {
   if (error) {
     return (
       <div className="mt-8">
-        <ErrorNote>Search failed: {error}</ErrorNote>
+        <ErrorNote>The moments could not be searched: {error}</ErrorNote>
       </div>
     );
   }
@@ -203,39 +208,53 @@ async function Results({ sp, q }: { sp: Search; q: string }) {
 
   return (
     <section aria-label="Results" className="mt-8">
-      <p className="mb-4 text-sm text-muted">
-        {hits.length} matching moment{hits.length === 1 ? "" : "s"}, best match first
-      </p>
-      <ol className={`${card} divide-y divide-line`}>
-        {shown.map((h) => {
-          const at = new Date(h.start * 1000);
+      <p className="mb-4 text-sm text-muted">{summary(hits, checked, more)}</p>
+      <ol className={`${card} divide-y divide-line overflow-hidden`}>
+        {shown.map((h, i) => {
+          const at = new Date((h.bestAt ?? h.start) * 1000);
+          // The first similar moment on a page starts the "similar" part.
+          const divider = h.match === "similar" && shown[i - 1]?.match !== "similar" && hits[0].match !== "similar";
+          // The classic engine keeps its own video; ours is gone after two days (10 minutes of margin).
+          const kept = h.kind === "videodb" || +at > +now - (RECORDING_HOURS * 60 - 10) * 60_000;
           return (
-            <li
-              key={`${h.streamId}-${h.start}`}
-              className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:justify-between sm:gap-8 sm:p-6"
-            >
-              <div className="min-w-0 max-w-3xl">
-                <p className="text-base text-fg">{h.text}</p>
-                <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-                  <span className="font-medium text-fg tabular">
-                    {dayLabel(at, now)} at {clock(at)}
-                  </span>
-                  <span className="capitalize">{h.cameraName}</span>
-                  {h.score != null && <span className="tabular">{Math.round(h.score * 100)}% match</span>}
-                </p>
-              </div>
-              <Link
-                href={
-                  h.kind === "watcher"
-                    ? // 30 s around the best-matching picture (the clip page adds 5 s each side)
-                      `/clip?cam=${h.cameraId}&start=${Math.floor((h.bestAt ?? h.start) - 10)}&end=${Math.ceil((h.bestAt ?? h.start) + 10)}`
-                    : `/clip?stream=${h.streamId}&start=${Math.floor(h.start)}&end=${Math.ceil(h.end)}`
-                }
-                className={`${button.small} shrink-0 self-start`}
+            <Fragment key={`${h.streamId}-${h.start}`}>
+              {divider && (
+                <li className="bg-sunken px-4 py-4 sm:px-6">
+                  <h2 className="font-sans text-sm font-medium tracking-normal text-fg">Similar moments</h2>
+                  <p className="mt-1 text-xs text-muted">These don&apos;t say exactly what you typed.</p>
+                </li>
+              )}
+              <li
+                className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:justify-between sm:gap-8 sm:p-6"
               >
-                <Play size={12} aria-hidden /> Play clip
-              </Link>
-            </li>
+                <div className="min-w-0 max-w-3xl">
+                  <p className="font-display text-lg font-semibold text-fg tabular">
+                    {dayLabel(at, now)} at {clock(at)}
+                  </p>
+                  <p className="mb-3 mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted">
+                    {checked && <span className={MATCH[h.match].style}>{MATCH[h.match].name}</span>}
+                    <span className="capitalize">{h.cameraName}</span>
+                  </p>
+                  <p className="text-base text-fg">{h.text}</p>
+                </div>
+                {kept ? (
+                  <Link
+                    href={
+                      h.kind === "watcher"
+                        ? // Around the best-matching picture (the clip page adds 5 s each side). Starts early:
+                          // notes from before 28 Dec 2026, 02:03 are stamped about 10 s late.
+                          `/clip?cam=${h.cameraId}&start=${Math.floor((h.bestAt ?? h.start) - 20)}&end=${Math.ceil((h.bestAt ?? h.start) + 10)}`
+                        : `/clip?stream=${h.streamId}&start=${Math.floor(h.start)}&end=${Math.ceil(h.end)}`
+                    }
+                    className={`${button.small} shrink-0 self-start`}
+                  >
+                    <Play size={12} aria-hidden /> Play clip
+                  </Link>
+                ) : (
+                  <span className="shrink-0 text-xs text-subtle">Clip no longer kept</span>
+                )}
+              </li>
+            </Fragment>
           );
         })}
       </ol>
@@ -263,6 +282,16 @@ async function Results({ sp, q }: { sp: Search; q: string }) {
       )}
     </section>
   );
+}
+
+/** One line above the list: how many really match. */
+function summary(hits: Hit[], checked: boolean, more: boolean) {
+  if (!checked) return "The matches could not be checked just now. These are the most similar moments; try again in a minute.";
+  const clear = hits.filter((h) => h.match === "clear").length;
+  const possible = hits.filter((h) => h.match === "possible").length;
+  if (!clear && !possible) return "No moment shows exactly this. These are the most similar ones.";
+  const parts = [clear && `${clear} clear match${clear === 1 ? "" : "es"}`, possible && `${possible} possible match${possible === 1 ? "" : "es"}`];
+  return `${parts.filter(Boolean).join(" and ")}, best first.${more ? " There may be more: choose a date to see everything for that day." : ""}`;
 }
 
 /** Date + times typed in IST → a time window. No date = any day. */

@@ -12,14 +12,14 @@ export function ActivityChart({ lane, max }: { lane: ActivityLane; max: number }
   return (
     <div onMouseLeave={() => setAt(null)}>
       <div className="grid grid-cols-[48px_minmax(0,1fr)]">
-        <div className="relative h-44 text-xs text-subtle tabular">
+        <div className="relative h-52 text-xs text-subtle tabular">
           {[top, top / 2, 0].map((v) => (
             <span key={v} className="absolute right-3 -translate-y-1/2" style={{ top: `${(1 - v / top) * 100}%` }}>
               {v}
             </span>
           ))}
         </div>
-        <div className="relative h-44">
+        <div className="relative h-52">
           {[top, top / 2].map((v) => (
             <div key={v} aria-hidden className="absolute inset-x-0 h-px bg-line" style={{ top: `${(1 - v / top) * 100}%` }} />
           ))}
@@ -29,11 +29,11 @@ export function ActivityChart({ lane, max }: { lane: ActivityLane; max: number }
               <div
                 key={h.from}
                 onMouseEnter={() => setAt(i)}
-                className={`flex items-end justify-center px-px ${at === i ? "bg-accent-soft" : ""}`}
+                className={`flex items-end justify-center px-px sm:px-0.5 ${at === i ? "bg-accent-soft" : ""}`}
               >
                 <div
-                  className="w-full max-w-6 rounded-t-[4px] bg-chart"
-                  style={{ height: `${((h.peak ?? 0) / top) * 100}%` }}
+                  className="w-full max-w-7 rounded-t-[6px] grow bg-chart"
+                  style={{ animationDelay: `${i * 15}ms`, height: `${((h.peak ?? 0) / top) * 100}%` }}
                 />
               </div>
             ))}
@@ -41,7 +41,7 @@ export function ActivityChart({ lane, max }: { lane: ActivityLane; max: number }
           {cell && at !== null && (
             <div
               role="status"
-              className="pointer-events-none absolute top-0 z-1 w-40 rounded-button border border-rail-line bg-rail px-3 py-2 text-xs text-rail-muted"
+              className="pointer-events-none absolute top-0 z-1 w-44 rounded-inner bg-rail px-4 py-3 shadow-lift text-xs text-rail-muted"
               style={at < 12 ? { left: `calc(${((at + 1) / 24) * 100}% + 8px)` } : { right: `calc(${((24 - at) / 24) * 100}% + 8px)` }}
             >
               <p className="font-medium text-rail-fg tabular">

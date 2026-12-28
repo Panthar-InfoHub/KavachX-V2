@@ -192,24 +192,36 @@ model Setting {
   updatedAt DateTime @updatedAt
 }
 
+/// Saved business reports (Reports page), so each is worked out and written once.
+///   key "day:<camera path>:<date>"  = one area's figures for one day (lib/report/figures.ts)
+///   key "daily:<date>" / "monthly:<date>" = a finished report: { data, words }, date = its last day
+model Report {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  /// Raised when the calculation or layout data changes; older rows are made again.
+  version   Int
+  content   Json
+  createdAt DateTime @default(now())
+}
+
 /// One watcher AI result for one picture (used by search). Times are UTC.
 model Description {
-  id          String   @id @default(cuid())
+  id          String                       @id @default(cuid())
   cameraId    String
-  camera      Camera   @relation(fields: [cameraId], references: [id], onDelete: Cascade)
+  camera      Camera                       @relation(fields: [cameraId], references: [id], onDelete: Cascade)
   capturedAt  DateTime
   text        String
   peopleCount Int?
   objects     String[]
   colours     String[]
-  isNight     Boolean  @default(false)
+  isNight     Boolean                      @default(false)
   /// AI model id that wrote it.
   model       String
   /// [{ ruleId, reason }] for rules the AI said match this picture.
   ruleHits    Json?
   /// Meaning numbers for search (768, half precision; pgvector). Read/written with raw SQL only.
   embedding   Unsupported("halfvec(768)")?
-  createdAt   DateTime @default(now())
+  createdAt   DateTime                     @default(now())
 
   @@index([cameraId, capturedAt])
 }
@@ -232,4 +244,79 @@ model AiUsage {
   updatedAt     DateTime @updatedAt
 
   @@unique([cameraId, date])
+}
+
+/// A conversation in the business chat (Ask page).
+model Chat {
+  id        String        @id @default(cuid())
+  title     String
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @default(now())
+  messages  ChatMessage[]
+  files     ChatFile[]
+
+  @@index([updatedAt])
+}
+
+model ChatMessage {
+  id        String      @id @default(cuid())
+  chatId    String
+  chat      Chat        @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  /// user | assistant
+  role      String
+  text      String
+  /// Clips under an answer: [{ label, href }]
+  moments   Json?
+  createdAt DateTime    @default(now())
+  files     ChatFile[]
+  facts     OwnerFact[]
+
+  @@index([chatId, createdAt])
+}
+
+/// A photo or document the owner attached. The file itself is in R2 under key (chat/<random>/…), only
+/// served through /api/chat/files/<id>. Kept when its chat is deleted (Saved information lists it).
+model ChatFile {
+  id         String       @id @default(cuid())
+  key        String       @unique
+  name       String
+  mime       String
+  bytes      Int
+  /// One line: what it is.
+  about      String
+  /// What it says, as text (sheets: with totals worked out by our code).
+  content    String
+  /// Facts read from it; they become OwnerFact rows when the message is sent.
+  facts      Json
+  /// false = nothing to do with the business: shown in its chat, never used for answers.
+  business   Boolean      @default(true)
+  chatId     String?
+  chat       Chat?        @relation(fields: [chatId], references: [id], onDelete: SetNull)
+  messageId  String?
+  message    ChatMessage? @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  /// null = attached but never sent (removed after a day).
+  sentAt     DateTime?
+  createdAt  DateTime     @default(now())
+  ownerFacts OwnerFact[]
+
+  @@index([sentAt])
+}
+
+/// Something the owner told the chat ("12 bikes sold on 27 December"), used for later answers.
+model OwnerFact {
+  id        String       @id @default(cuid())
+  text      String
+  /// Short name of what is counted ("bikes sold"); the same topic and days again replaces the old figure.
+  topic     String
+  amount    Float?
+  /// The IST days it is about, YYYY-MM-DD; null = always true or not said.
+  fromDay   String?
+  toDay     String?
+  messageId String?
+  message   ChatMessage? @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  fileId    String?
+  file      ChatFile?    @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+
+  @@index([createdAt])
 }

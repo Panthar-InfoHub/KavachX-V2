@@ -100,14 +100,14 @@ export function CameraControls(props: {
             aria-label={shownOn ? "Turn AI off" : "Turn AI on"}
             onClick={toggle}
             disabled={pending}
-            className={`relative inline-flex h-6 w-12 before:absolute before:-inset-3 before:content-[''] items-center rounded-full border transition-colors focus-visible:outline-offset-4 disabled:cursor-wait disabled:opacity-60 ${
+            className={`relative inline-flex h-7 w-13 before:absolute before:-inset-3 before:content-[''] items-center rounded-full border transition-colors focus-visible:outline-offset-4 disabled:cursor-wait disabled:opacity-60 ${
               shownOn
                 ? "border-accent bg-accent hover:bg-accent-hover"
                 : "border-line-strong bg-sunken hover:border-subtle"
             }`}
           >
             <span
-              className={`inline-block h-4 w-4 rounded-full transition-transform ${
+              className={`inline-block h-5 w-5 rounded-full transition-transform ${
                 shownOn ? "translate-x-6 bg-on-accent" : "translate-x-1 bg-subtle"
               }`}
             />
@@ -130,13 +130,13 @@ export function CameraControls(props: {
       {props.children}
 
       {props.today ? (
-        <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+        <dl className="mt-6 grid grid-cols-3 gap-2">
           <Fact name="Cost today">${props.today.costUsd.toFixed(2)}</Fact>
           <Fact name="Total cost">${props.today.totalCostUsd.toFixed(2)}</Fact>
           <Fact name="Watched">{formatHours(props.today.totalSeconds)}</Fact>
         </dl>
       ) : running ? (
-        <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+        <dl className="mt-6 grid grid-cols-2 gap-2">
           <Fact name="Running">{formatDuration(elapsedMs)}</Fact>
           <Fact name="Cost so far">${cost.toFixed(2)}</Fact>
         </dl>
@@ -149,9 +149,9 @@ export function CameraControls(props: {
 
 function Fact({ name, children }: { name: string; children: React.ReactNode }) {
   return (
-    <div className="flex gap-2">
-      <dt className="text-subtle">{name}</dt>
-      <dd className="font-medium text-fg tabular">{children}</dd>
+    <div className="flex flex-col-reverse justify-end rounded-inner bg-sunken px-3 py-3 sm:px-4">
+      <dt className="text-xs text-muted">{name}</dt>
+      <dd className="font-display text-lg font-semibold text-fg tabular">{children}</dd>
     </div>
   );
 }
