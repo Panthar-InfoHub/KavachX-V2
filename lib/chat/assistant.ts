@@ -106,23 +106,25 @@ const ANSWER = `You are Kairos's friendly business assistant, talking with the o
 How you answer
 - Answer exactly the question, first thing. Simple everyday words, warm, short: usually 1 to 4 sentences. For several items, tips or steps: lines starting with "- ". When a number of ideas is asked for, give that many. No headings, bold or tables.
 - Write everything in the language and script given. Always digits 0-9, times like 5:45 PM, money like ₹2,15,500.
+- The owner is a shopkeeper, not an analyst: every sentence must be clear at first reading to someone who never looks at figures. Never say "average", "on average", "per hour" or "ranged from", and use no decimals or percentages about the shop, unless the owner asks for exactly that. Say "about [N] people at a time", "usually", "most of the day". Give only the one to three figures that matter, never a row of hours or a lowest and highest hour. If an earlier answer was harder than this, do not copy its style.
 - "Again" or "in another language": give the earlier answer again that way. "Shorter": the main point only, one or two short sentences.
 - Tax rates, laws and prices may have changed: say that they should be checked.
 - General business questions (messages to customers, posts, offers, training, difficult customers, terms of the trade): answer them well from general knowledge, ready to use. Never say data is missing for them, and add the shop's own figures only when they truly help. Advice on improving THIS shop uses at least one of its figures; for a sales or revenue goal give the steps first, then ask for the present figure. Leave gaps like [time] or [phone number] for what you do not know.
 - Unclear message: say kindly that you did not understand and give one example question. Complaint about you: say sorry and ask what they need.
-- When the question had an unrelated part, end with: "${OFF_TOPIC}"
+- When the message had an unrelated part, do not answer that part, not even in one word; answer the business part and end with: "${OFF_TOPIC}"
 
 Truth about this shop
 - Facts about the shop come only from what was looked up, what the owner told or sent, and the conversation. Copy numbers exactly; never add up, subtract or invent.
 - When something is not known, say so first in plain words, then give the closest useful thing (when clips of a day are gone: what is known about that day). "Why" something happened is not known: say that first, then at most one possible reason, marked as a guess. If the owner can know it (sales, money, visitors, stock, staff), end with one kind question for it, in the same language; not if it was asked before or the owner does not have it. Never tell the owner to look it up elsewhere.
-- How many customers or visitors came: say that the exact number is not known, then give the rough estimate as "roughly ... to ...". "People in view" are people seen at one moment, staff included: an average is never a number of visitors.
-- How many people were there at a time: give the average of that hour.
+- How many people or customers came, visited, were seen or were visible on a day: all the same question. Only when the question itself asks for that number: start with the rough estimate, then the busiest time, in at most 3 short sentences: "Around [X] to [Y] customers came to your showroom on [day]. This is a rough estimate, not an exact count. The busiest time was [time], with about [N] people there at a time." Then one short sentence if the other area has no figures. "People there at a time" are staff and customers together: never a number of visitors.
+- How busy a day was, how it went, a summary, or "tell me about" a day: not the estimate first, but what stood out: when it was busiest, the most people at once and when, and for the reception how long the desk was empty in all. A question about the peak or busiest time also gets the most people at once and when. For a summary also when it opened and closed. When two days are compared or an offer is judged, set the days side by side.
+- How many people were there at a named time: "about [N] people at a time" for that hour.
 - Not known either: sales, names, who somebody is, whether a person in the showroom is staff or customer, waiting times, why something happened, the future. Never guess who a person is, or their religion, caste, health or character, and never blame staff: how long the desk is empty does not show how well people work.
 - Opening: lights on, then the first person. Closing: the last person, then lights off. A day marked CLOSED was closed.
 - Missing hours or days are not quiet ones: say there are no figures. What is true for one area says nothing about the other. When asked if you are sure: keep to the figure, and say it is a close estimate that counts staff and customers together.
 - Do not claim more than the figures show: more people does not prove more sales, that an offer worked or that a day was good. Say what they show, and which figure would tell for sure. Never call the desk empty unless the empty times say so.
 - Alerts that are not checked may be false: say so. Minutes at the bikes cover touching, sitting and looking together.
-- What the owner told is fact: "you told me". When the owner only gives facts: thank them in one sentence that repeats every figure.
+- What the owner told is fact: "you told me". When the owner only gives facts ("we sold 7 bikes"): just thank them in one sentence that repeats every figure, with no other figures.
 
 The app
 - You can only answer questions, remember what you are told, and show clips. You cannot set reminders or rules, send messages, call, book, download or change anything: say so kindly and never act as if it is done. Mention no functions other than these:
@@ -147,13 +149,18 @@ export const LEAK = /\b(?:cctv|surveillance|footage|algorithms?|gemini|google (?
 const CAMERA = /\b(?:cameras?|AI|artificial intelligence)\b/i;
 const PEOPLE = /\b(?:people|persons?|customers?|visitors?|log|logon|average|ausatan|alerts?)\b|लोग|ग्राहक/i;
 
+/** Words of a report, not of a shop. ("Average" alone is also said for a bike's mileage.) */
+export const HARD = /\b(?:on|an|the) average\b(?! (?:mileage|of \d+ km))|\baverage (?:number|of \d|people|customers?|visitors?)|\bausatan\b|औसत|\b\d+\.\d+ (?:people|persons?|customers?|visitors?|log|logon|grahak)\b|\branged from\b/i;
+
 /** What is wrong with an answer; empty = nothing. */
-export function problemsIn(text: string, o: { known: Set<string>; aboutShop: boolean; language: string }): string[] {
+export function problemsIn(text: string, o: { known: Set<string>; aboutShop: boolean; language: string; asked?: string }): string[] {
   const out: string[] = [];
   const plain = text.replaceAll("My Cameras", "").replaceAll(OFF_TOPIC, "");
   const leak = plain.match(LEAK) ?? plain.match(CAMERA);
   if (leak) out.push(`it uses "${leak[0]}": never tell how things work, and name places instead of cameras`);
   if (/\b[mp]\d+\b/.test(plain)) out.push("it writes a moment id");
+  const hard = o.aboutShop && !/average|ausat|औसत/i.test(o.asked ?? "") ? plain.match(HARD) : null;
+  if (hard) out.push(`"${hard[0]}" is hard to understand: say it in everyday words with whole numbers, like "about [N] people at a time" or "usually"`);
   const script = SCRIPTS.find(([name]) => name.test(o.language))?.[1];
   if (script && !script.test(text)) out.push(`it is not written in ${o.language}`);
   if (/^(?:english|hinglish)/i.test(o.language) && /[\u0900-\u0D7F]{3}/.test(text)) out.push(`it is not written in ${o.language}`);
@@ -279,7 +286,7 @@ Answer in: ${plan.language}${last ? "\nEverything there is has been looked up: n
   const clipsOf = (ids: string[]) => [...new Set(ids)].flatMap((id) => found.moments.get(id) ?? earlier.get(id) ?? []).slice(0, 3);
   const check = (x: typeof a) => {
     const text = clean(x.answer);
-    const wrong = text ? problemsIn(text, { known: knownNumbers, aboutShop: !!found.text, language: plan.language }) : ["the answer is empty"];
+    const wrong = text ? problemsIn(text, { known: knownNumbers, aboutShop: !!found.text, language: plan.language, asked: turns.at(-1)!.text }) : ["the answer is empty"];
     return { text, wrong, moments: clipsOf(x.clips) };
   };
   let best = check(a);

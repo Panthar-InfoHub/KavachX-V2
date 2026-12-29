@@ -46,7 +46,29 @@ export async function lookUp(w: Wanted, known: { first: string; last: string }, 
   const moments = new Map(g.moments);
   for (const m of more) if (m) extra.push(add(moments, m));
   if (w.from < inside.from) extra.push(`The days before ${dayLong(known.first)} are not known.`);
-  return { text: [g.text, ...extra].join("\n"), moments };
+  return { text: plain([g.text, ...extra].join("\n")), moments };
+}
+
+const about = (n: string) => (Number(n) < 0.5 ? "hardly anyone" : `about ${Math.round(Number(n))}`);
+
+/** The reports' figures in words a shop owner uses: whole people and minutes, no averages, decimals or shares. */
+export function plain(text: string): string {
+  return text
+    .replace(/(\d+(?:\.\d+)?) people on average/g, (_, n) => (Number(n) < 0.5 ? "hardly anyone there" : `${about(n)} ${Math.round(Number(n)) === 1 ? "person" : "people"} there at a time`))
+    .replace(/"people in view on average": "([\d.]+)"/g, (_, n) => `"people there at a time": "${about(n)}"`)
+    .replace(/"people in view": "([\d.]+) now, ([\d.]+) before"/g, (_, a, b) => `"people there at a time": "${about(a) === about(b) ? `${about(a)}, the same as before` : `${about(a)} now, ${about(b)} before`}"`)
+    // One hour: minutes of it.
+    .replace(/(ten or more people) (\d+)% of the hour/g, (_, what, n) => `${what} for ${Math.round(n * 0.6)} min of the hour`)
+    .replace(/customer present (\d+)%, three or more customers (\d+)%/g, (_, a, b) => `a customer there for ${Math.round(a * 0.6)} min of the hour, three or more customers for ${Math.round(b * 0.6)} min`)
+    .replace(/(\d+ [AP]M: [^;"]*?)customer present (\d+)%/g, (_, start, n) => `${start}a customer there for ${Math.round(n * 0.6)} min of the hour`)
+    // Longer times: so many of every 10 minutes.
+    .replace(/customer present (\d+)%/g, (_, n) => `a customer there for about ${Math.round(n / 10)} of every 10 minutes`)
+    .replace(/, share of working hours": "(\d+)%"/g, (_, n) => `": "about ${Math.round(n / 10)} of every 10 minutes"`)
+    .replace(/"customer present": "(\d+)% now, (\d+)% before"/g, (_, a, b) => `"customer there, of every 10 minutes": "about ${Math.round(a / 10)} now, about ${Math.round(b / 10)} before"`)
+    .replaceAll('"average times"', '"usual times"')
+    .replace(/\(average of (\d+) days\)/g, "(usual, from $1 days)")
+    .replaceAll("compared with the average of the", "compared with what was usual in the")
+    .replaceAll("Averages use only the hours with figures.", "Only the hours with figures are used.");
 }
 
 /** A very rough number of customers for one day: customer time in view divided by how long one usually stays. */

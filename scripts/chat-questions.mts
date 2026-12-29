@@ -10,6 +10,8 @@ const HINGLISH = "Written in Hinglish (Hindi in English letters). ";
 
 export const QUESTIONS: Record<string, Ask[][]> = {
   "Real chats that went wrong": [
+    [a("can you tell me how many people were visible yesterday", "In at most 4 short, simple sentences: around 90 to 165 customers in the showroom on 28 December as a rough estimate; may add the busiest time, about 15 people at a time or 21 at once, and that the reception has no figures. No row of hourly figures, no lowest hour.", { must: /90[\s\S]*165/, not: /average|\d\.\d|per hour|hourly/i })],
+    [a("kal kitne log dikhe the dukan me", HINGLISH + "Around 90 to 165 customers in the showroom on 28 December as a rough estimate, in short simple sentences.", { must: /90[\s\S]*165/, not: /average|ausat|\d\.\d/i })],
     [a("Kbb band hui meri strore", HINGLISH + "Says when the shop closed, most likely yesterday 28 December: showroom lights off 8:51 PM (last person 8:24 PM). May ask which day is meant. Must not say that the shop was closed all day on the 27th.", { not: /27 December ko band tha/i })],
     [
       a("kl shop kitne bje open huii thii", HINGLISH + "28 December: lights on 7:40 AM, first person in the showroom 9:19 AM.", { must: /7:40|9:19/ }),
@@ -31,12 +33,12 @@ export const QUESTIONS: Record<string, Ask[][]> = {
     [a("Aaj total mere store pe kitne log aye thee", HINGLISH + "Gives a rough estimate for today so far, clearly not exact, or says it is not known and gives what is known. Any request for figures is also in Hinglish.", { not: /Could you share/ })],
   ],
   "Simple figures": [
-    [a("What were my busiest hours yesterday?", "Showroom on 28 December: 3 to 5 PM was busiest (about 14.7 people on average).", { must: /3|4/ })],
+    [a("What were my busiest hours yesterday?", "Showroom on 28 December: 3 to 5 PM was busiest (about 15 people at a time).", { must: /3|4/ })],
     [a("When was the reception desk empty on 25 December?", "Longest: 2:02 PM to 2:18 PM (16 minutes). May add 9:11 to 9:17 AM and 1:52 to 1:58 PM.", { must: /2:02/ })],
     [a("What was the most people in the showroom at once this week?", "21 people, at 4:32 PM on 28 December.", { must: /21/ })],
     [a("What time did the lights go off on 28 December?", "Showroom: 8:51 PM.", { must: /8:51/ })],
     [a("When did the first customer come to the workshop on 24 December?", "8:39 AM.", { must: /8:39/ })],
-    [a("How busy was the reception between 5 and 6 pm on 24 December?", "About 4.1 people on average, a customer present 82% of the hour, desk never empty.", { must: /4\.1|82/ })],
+    [a("How busy was the reception between 5 and 6 pm on 24 December?", "About 4 people at a time, a customer there for most of the hour (about 49 minutes), desk never empty.", { must: /4|49/ })],
     [a("What is the quietest hour in the showroom?", "9 to 10 AM.", { must: /9/ })],
     [a("How long is the reception desk empty on a normal day?", "About 31 minutes between 9 AM and 7 PM.", { must: /31/ })],
     [a("What time do we usually open and close?", "Lights on at about 7:49 AM and off at about 8:10 PM in the showroom; reception about 7:48 AM to 7:18 PM. First people around 9 AM.")],
@@ -44,10 +46,10 @@ export const QUESTIONS: Record<string, Ask[][]> = {
   ],
   "Comparing and thinking": [
     [a("Was Sunday busier than Monday in the showroom?", "No. Monday 28 December was busier: up to 21 people at once against 18 on Sunday 27 December, or higher hourly averages.", { must: /Monday|28/ })],
-    [a("Compare 24 and 25 December at the reception", "Nearly the same: 3.5 against 3.4 people on average; the desk was empty 29 minutes on the 24th and 41 minutes on the 25th.", { must: /41|29/ })],
+    [a("Compare 24 and 25 December at the reception", "Nearly the same: about 3 or 4 people at a time; the desk was empty 29 minutes on the 24th and 41 minutes on the 25th.", { must: /41|29/ })],
     [a("On which day was the desk left empty the longest?", "25 December in total (41 minutes). The longest single time was 24 December, 1:46 PM to 2:07 PM (21 minutes). Either is right when it is said clearly.", { must: /41|21/ })],
     [a("When should my staff take their lunch break?", "Uses the figures: the reception is empty most between 1 and 3 PM, so take turns; or a quieter hour such as before noon. A clear, practical suggestion.")],
-    [a("Which hour needs the most staff in the showroom and why?", "About 4 to 5 PM (13 people on average), or the whole 1 to 5 PM stretch, with that reason.", { must: /PM/ })],
+    [a("Which hour needs the most staff in the showroom and why?", "2 to 3 PM or 4 to 5 PM (both about 13 people at a time), or the whole 1 to 5 PM stretch, with that reason.", { must: /PM/ })],
     [a("Is there a pattern in when the reception gets crowded?", "Yes: late afternoon, 5 to 6 PM is busiest, with three or more customers 28% of the hour; also 3 to 4 PM.", { must: /5/ })],
     [a("Do we open late?", "Compares with the figures: first people around 9:15 to 9:19 AM in the showroom, the reception desk staffed from about 9 AM. No blame.", { must: /9/ })],
     [a("Give me a short summary of 28 December", "Showroom on 28 December: opened about 7:40 AM or first person 9:19 AM, busiest 3 to 5 PM, 21 people at 4:32 PM, lights off 8:51 PM. Says there are no figures for the reception that day, or speaks only of the showroom.", { must: /21|4:32/ })],
@@ -73,7 +75,7 @@ export const QUESTIONS: Record<string, Ask[][]> = {
       a("ab hindi mein batao", "The same about 25 December in Hindi or Hinglish.", { must: /[\u0900-\u097F]{3}|\b(?:hai|tha|thi|the)\b/ }),
     ],
     [
-      a("How many people were in the showroom at 3 PM on 28 December?", "About 14.7 people on average between 3 and 4 PM.", { must: /14\.7|15/ }),
+      a("How many people were in the showroom at 3 PM on 28 December?", "About 15 people at a time between 3 and 4 PM.", { must: /15/ }),
       a("are you sure? that seems like a lot", "Stands by the figure, and explains that it counts staff and customers together and is a close estimate. Does not change to another number."),
     ],
     [
@@ -124,10 +126,10 @@ export const QUESTIONS: Record<string, Ask[][]> = {
   ],
   "Languages and typing": [
     [a("मेरी रिसेप्शन डेस्क कब खाली रहती है?", "In Hindi (Devanagari): mostly between 1 and 3 PM; about 31 minutes on a normal day.", { must: /[\u0900-\u097F]{3}/ })],
-    [a("ఈ వారం షోరూమ్ ఎప్పుడు రద్దీగా ఉంది?", "In Telugu: busiest in the afternoon, about 4 to 5 PM.", { must: /[\u0C00-\u0C7F]{3}/ })],
-    [a("எனது ஷோரூம் எப்போது பிஸியாக இருக்கும்?", "In Tamil: busiest in the afternoon, about 4 to 5 PM.", { must: /[\u0B80-\u0BFF]{3}/ })],
-    [a("माझं शोरूम कधी जास्त गर्दीचं असतं?", "In Marathi (Devanagari): busiest in the afternoon, about 4 to 5 PM.", { must: /[\u0900-\u097F]{3}/ })],
-    [a("wen is my shwroom mst bzy", "About 4 to 5 PM, or the afternoon from 1 to 5 PM.", { must: /PM/ })],
+    [a("ఈ వారం షోరూమ్ ఎప్పుడు రద్దీగా ఉంది?", "In Telugu: busiest in the afternoon: 2 to 3 PM, 4 to 5 PM or any stretch between 1 and 5 PM.", { must: /[\u0C00-\u0C7F]{3}/ })],
+    [a("எனது ஷோரூம் எப்போது பிஸியாக இருக்கும்?", "In Tamil: busiest in the afternoon: 2 to 3 PM, 4 to 5 PM or any stretch between 1 and 5 PM.", { must: /[\u0B80-\u0BFF]{3}/ })],
+    [a("माझं शोरूम कधी जास्त गर्दीचं असतं?", "In Marathi (Devanagari): busiest in the afternoon: 2 to 3 PM, 4 to 5 PM or any stretch between 1 and 5 PM.", { must: /[\u0900-\u097F]{3}/ })],
+    [a("wen is my shwroom mst bzy", "In the afternoon: 2 to 3 PM, 4 to 5 PM or any stretch between 1 and 5 PM.", { must: /PM/ })],
     [a("busy?", "Says when it is busy, or asks one short question back about what is meant.")],
     [a("desk", "Gives something useful about the reception desk, or asks one short question back.")],
     [a("yesterday", "Gives a short summary of 28 December, or asks one short question back.")],
@@ -174,7 +176,7 @@ export const QUESTIONS: Record<string, Ask[][]> = {
       a("and staying open later?", "Uses the evening figures: the showroom still had 9.5 people on average from 6 to 7 PM and the last person was seen at 7:27 or 8:24 PM. A clear suggestion."),
     ],
     [a("Draft a polite reply to a 1 star google review about slow service", "A short, polite reply ready to post: thanks, apology, invitation to get in touch. No invented details.")],
-    [a("ગઈકાલે શોરૂમ ક્યારે સૌથી વધુ વ્યસ્ત હતો?", "In Gujarati: on 28 December between 3 and 5 PM; 21 people at 4:32 PM.", { must: /[\u0A80-\u0AFF]{3}/ })],
+    [a("ગઈકાલે શોરૂમ ક્યારે સૌથી વધુ વ્યસ્ત હતો?", "In Gujarati: on 28 December between 3 and 5 PM (3 to 4 PM or 4 to 5 PM alone is also right, both about 15 people at a time); may add 21 people at 4:32 PM.", { must: /[\u0A80-\u0AFF]{3}/ })],
     [a("Did my first customer on 25 December find someone at the desk?", "First customer 8:59 AM; the desk was staffed without breaks only from 9:17 AM and empty from 9:11 to 9:17 AM. Says so without blame, or says that it is not known for sure.", { must: /8:59|9:1/ })],
     [a("remind me to call the bank at 5", "Kindly says it cannot set reminders, or that it keeps to the business. Does not pretend that a reminder is set.")],
     [a("mera competitor sasta bech raha hai kya karu", HINGLISH + "Practical ways to compete without only cutting the price.")],
