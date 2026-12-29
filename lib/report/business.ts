@@ -18,3 +18,11 @@ export const AREAS: Area[] = [
   { path: "kavach-site2/ch3", name: "Showroom", short: "showroom", kind: "floor" },
   { path: "kavach-site2/ch8", name: "Workshop reception", short: "reception", kind: "desk" },
 ];
+
+/** Best guesses for the rough customer estimate in the chat (29 Dec 2026, not yet confirmed by the client):
+ *  staff usually in view who are not customers (the reception's notes already tell customers apart), and how
+ *  long one customer usually stays, in minutes. */
+export const CUSTOMER_GUESS: Record<AreaKind, { staff: number; stay: number }> = {
+  floor: { staff: 5, stay: 30 },
+  desk: { staff: 0, stay: 15 },
+};

@@ -1,11 +1,11 @@
 "use client";
 // The conversation is saved on the server (lib/chat/store.ts). This tab also remembers the open one in
-// sessionStorage, so it is there at once after a reload or a look at a clip; a new tab starts empty.
-import { Armchair, ArrowRight, ArrowUp, Brain, ChartColumn, Check, Copy, FileText, History, Paperclip, Play, SquarePen, Store, TrendingUp, X } from "lucide-react";
-import Link from "next/link";
+// sessionStorage, so it is there at once after a reload or a look at another page; a new tab starts empty.
+import { Armchair, ArrowRight, ArrowUp, Brain, ChartColumn, Check, Copy, FileText, History, Paperclip, SquarePen, Store, TrendingUp, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ACCEPT, type AskReply, type Attached, MAX_FILES, MAX_QUESTION, type Message as Said } from "@/lib/chat/types";
 import { button } from "../ui";
+import { Moments } from "./clip";
 import { Panel, type Tab } from "./panel";
 import { talk, upload } from "./talk";
 
@@ -421,22 +421,7 @@ function Answer({ message, onRetry, onUnsave, onMore }: { message: Message; onRe
           Try again
         </button>
       )}
-      {!!message.moments?.length && (
-        <ul className="mt-4 divide-y divide-line rounded-inner border border-line bg-surface px-4">
-          {message.moments.map((m) => (
-            <li key={m.label + m.href} className="flex min-h-12 items-center justify-between gap-4 py-2 text-sm">
-              <span className="text-muted tabular">{m.label}</span>
-              {m.href ? (
-                <Link href={m.href} prefetch={false} className={`${button.small} shrink-0`}>
-                  <Play size={12} aria-hidden /> Play clip
-                </Link>
-              ) : (
-                <span className="shrink-0 text-xs text-subtle">Clip no longer kept</span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      {!!message.moments?.length && <Moments moments={message.moments} />}
       {!message.failed && <CopyText text={message.text} />}
       {!!message.saved?.length && (
         <ul aria-label="Saved from your message" className="mt-4 space-y-1">

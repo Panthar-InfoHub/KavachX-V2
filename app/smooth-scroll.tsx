@@ -8,6 +8,8 @@ import "lenis/dist/lenis.css";
 
 /** While a drawer or sheet is open, only something inside it may scroll, never the page behind it. */
 function mayScroll(event: Event) {
+  // Lenis also reports a finger going down or up. Cancelling those would cancel the tap: nothing in the sheet could be pressed.
+  if (event.type === "touchstart" || event.type === "touchend") return true;
   const dialog = document.querySelector("dialog:modal");
   if (!dialog) return true;
   for (let el = event.target as Element | null; el && dialog.contains(el); el = el.parentElement) {

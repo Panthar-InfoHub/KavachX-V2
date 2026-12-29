@@ -71,7 +71,7 @@ export function ClipPlayer({ src, cover = true }: { src: string; cover?: boolean
   }, [src]);
 
   if (failed) {
-    return <ClipMessage text="This clip could not be played. The recording may not be stored for this time." />;
+    return <ClipMessage text="This clip could not be played. It may no longer be kept." />;
   }
 
   const toggle = () => {

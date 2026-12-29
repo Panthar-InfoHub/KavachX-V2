@@ -26,9 +26,9 @@ export const sentFiles = (ids: string[]): Promise<Sent[]> =>
 export async function earlierTurns(chatId: string): Promise<Turn[] | null> {
   const chat = await prisma.chat.findUnique({
     where: { id: chatId },
-    select: { messages: { orderBy: { createdAt: "desc" }, take: MAX_TURNS - 1, select: { role: true, text: true, files: { select: { name: true, about: true } } } } },
+    select: { messages: { orderBy: { createdAt: "desc" }, take: MAX_TURNS - 1, select: { role: true, text: true, moments: true, files: { select: { name: true, about: true } } } } },
   });
-  return chat && chat.messages.reverse().map((m) => ({ role: m.role as Turn["role"], text: [attachedLine(m.files), m.text].filter(Boolean).join(" ").slice(0, 3_000) }));
+  return chat && chat.messages.reverse().map((m) => ({ role: m.role as Turn["role"], text: [attachedLine(m.files), m.text].filter(Boolean).join(" ").slice(0, 3_000), moments: (m.moments as ChatMoment[] | null) ?? undefined }));
 }
 
 export const newTurn = (text: string, files: Sent[]): Turn => ({ role: "user", text: [attachedLine(files), text].filter(Boolean).join(" ") });

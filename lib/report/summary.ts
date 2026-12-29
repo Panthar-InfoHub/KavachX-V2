@@ -82,7 +82,7 @@ const work = (d: DayFigures) => d.hours.slice(OPEN, CLOSE);
 const sum = (hs: HourFigures[], k: keyof HourFigures) => hs.reduce((n, h) => n + h[k], 0);
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
-function stateOf(d: DayFigures): DayRow["state"] {
+export function stateOf(d: DayFigures): DayRow["state"] {
   const hs = work(d);
   const known = sum(hs, "recorded");
   if (known < 3600) return "none";

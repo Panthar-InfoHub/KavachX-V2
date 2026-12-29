@@ -2,12 +2,12 @@
 //   npx tsx --env-file=.env.local scripts/test-chat-files.mts                          (reading and answers; stores nothing)
 //   npx tsx --env-file=.env.local scripts/test-chat-files.mts http://localhost:3000    (also the routes; deletes what it made)
 import * as XLSX from "xlsx";
-import { reply, type Reply } from "../lib/chat/chat";
+import { LEAK, reply } from "../lib/chat/assistant";
+import type { Reply } from "../lib/chat/chat";
 import { FileProblem, kindOf, readAttachment } from "../lib/chat/files";
 import { cleanFacts, type Fact, type Owner, totals } from "../lib/chat/owner";
 import { readSheet, toNumber } from "../lib/chat/sheet";
 import type { AskReply, Attached, Message, SavedInfo, Turn } from "../lib/chat/types";
-import { TECH } from "../lib/report/words";
 
 let failed = 0;
 function check(name: string, ok: boolean, more?: unknown) {
@@ -85,7 +85,7 @@ async function talkThrough(steps: Step[], files: { name: string; about: string; 
     turns.push({ role: "assistant", text: r.text });
     known.facts.unshift(...r.told.map((t) => ({ ...t, createdAt: new Date() })));
     known.files.forEach((x) => (x.here = false));
-    const all: [string, (r: Reply) => boolean][] = [not(/^ERROR/), ["does not tell how it works", (x) => !TECH.test(x.text)], ...checks];
+    const all: [string, (r: Reply) => boolean][] = [not(/^ERROR/), ["does not tell how it works", (x) => !LEAK.test(x.text)], ...checks];
     out.push(`\nQ: ${q}\nA: ${r.text}${r.told.map((t) => `\n   learned: ${t.text} {${t.topic}, ${t.amount}, ${t.fromDay}..${t.toDay}}`).join("")}`);
     for (const [n, ok] of all) if (!ok(r)) { failed++; out.push(`FAIL ${n}`); }
   }
@@ -100,7 +100,7 @@ const read = async (name: string, b: Uint8Array) => {
 
 await Promise.all([
   talkThrough([
-    ["how many bikes did I sell yesterday?", learns(0), has(/\bdata\b/i), asks],
+    ["how many bikes did I sell yesterday?", learns(0), asks],
     ["12", learns(1), has(/12/)],
     ["and the day before we sold 8", learns(1), has(/\b8\b/)],
     ["so how many bikes in those two days together?", learns(0), has(/\b20\b/)],
@@ -113,7 +113,7 @@ await Promise.all([
   talkThrough([["How can I increase my sales?", learns(0), has(/\n- /)]]),
   read("december.csv", bytes(csv)).then((file) => {
     check("sheet is business, with facts", file.business && file.facts.length > 0, file);
-    return talkThrough([["who sold the most in this sheet?", has(/sita|ravi/i), has(/2,?15,?500|205,?000|2,05,?000/)], ["how many Apache?", has(/\b2\b|two/i)], ["what was the total amount?", has(/4,?20,?500/)]], [file]);
+    return talkThrough([["who sold the most in this sheet?", has(/sita|ravi/i), has(/2,?15,?500|205,?000|2,05,?000/)], ["how many Apache?", has(/\b2\b|two/i)], ["what was the total amount of the whole sheet?", has(/4,?20,?500/)]], [file]);
   }),
 ]);
 

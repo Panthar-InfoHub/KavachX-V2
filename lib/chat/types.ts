@@ -1,5 +1,6 @@
 // Shared by the chat page (browser) and its routes.
-export type Turn = { role: "user" | "assistant"; text: string };
+/** moments = the clips shown under an earlier answer, so a follow-up can point at them. */
+export type Turn = { role: "user" | "assistant"; text: string; moments?: ChatMoment[] };
 /** A moment under an answer. href = its clip; null = the video is no longer kept. */
 export type ChatMoment = { label: string; href: string | null };
 export type ChatReply = { text: string; moments: ChatMoment[] };

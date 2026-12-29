@@ -2,12 +2,13 @@
 // Question, answer and what the owner told us are saved after the answer was made (lib/chat/store.ts), so a
 // failed question can simply be sent again.
 import { z } from "zod";
-import { OFF_TOPIC, reply, type Reply } from "@/lib/chat/chat";
+import { reply } from "@/lib/chat/assistant";
+import { OFF_TOPIC, type Reply } from "@/lib/chat/chat";
 import { NO_STORE, refuseOthers } from "@/lib/chat/own-page";
 import { earlierTurns, loadOwner, newTurn, saveAnswer, sentFiles } from "@/lib/chat/store";
 import { MAX_FILES, MAX_QUESTION } from "@/lib/chat/types";
 
-export const maxDuration = 90;
+export const maxDuration = 120;
 
 const id = z.string().min(1).max(60);
 const body = z.object({
