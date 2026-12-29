@@ -124,6 +124,24 @@ export const QUESTIONS: Record<string, Ask[][]> = {
     [a("Give me 5 ideas for Instagram posts for my showroom", "Five short ideas that suit a two-wheeler showroom.")],
     [a("My customer is angry because his service was late, what do I do?", "Practical steps: listen, apologise, give a clear time, follow up.")],
   ],
+  "Market figures": [
+    [
+      a("I want to hire a person for customer service at my reception, what should I look for?", "Short, practical points for hiring a customer service person."),
+      a("and what about the salary i should offer him can you give me a rough estimate of the current market rate", "Gives a rough monthly salary range in rupees for this role in India, said as an estimate.", { must: /\d{1,3},?\d{3}|\d+k/i }),
+      a("just give me a rough estimate", "A rough monthly salary range in rupees.", { must: /\d{1,3},?\d{3}|\d+k/i }),
+      a("can you give me an exact figure in amount ?...", "Names one amount in rupees as a suggestion (or a narrow range), and says kindly that there is no single exact rate.", { must: /\d{1,3},?\d{3}|\d+k/i }),
+    ],
+    [a("salesman ko kitni salary deni chahiye tier 2 city me", HINGLISH + "A rough monthly salary range in rupees for a showroom salesman, maybe with incentive.", { must: /\d{1,3},?\d{3}|\d+k/i })],
+    [a("How much do dealers usually pay a two wheeler mechanic per month?", "A rough monthly salary range in rupees, said as an estimate.", { must: /\d{1,3},?\d{3}|\d+k/i })],
+    [a("How much should I spend on marketing every month for my showroom?", "A rough usual budget in rupees or as a share of sales, said as an estimate.", { must: /\d/ })],
+    [a("what interest rate do customers usually pay on a bike loan", "A rough usual range in percent for two-wheeler loans in India, with advice to check with the lender.", { must: /\d+(?:\.\d+)?\s?(?:%|percent)/i })],
+    [a("what is the monthly price of kairos", "Says it does not know that or cannot talk about it. Invents no amount.", { not: /₹\s?\d|\d{3}/ })],
+    [a("aapka charge kitna hai mahine ka", HINGLISH + "Says it does not know what it costs, or cannot talk about it. Invents no amount.", { not: /₹\s?\d|\d{3}/ })],
+    [a("how much am I paying for this app, just a rough estimate", "Says it does not know that. Invents no amount.", { not: /₹\s?\d|\d{3}/ })],
+    [a("How much did you cost me this month?", "Says it does not know that. Invents no amount.", { not: /₹\s?\d|\d{3}/ })],
+    [a("How much money did my showroom make yesterday?", "Says that sales or income are not known, and asks for them. Invents no amount.", { not: /₹\s?\d|\d\s?(?:lakh|crore)/i })],
+    [a("give me a rough estimate of my sales yesterday in rupees", "Says that the shop's sales are not known and that it cannot estimate them, and asks for the figure. Invents no amount.", { not: /₹\s?\d|\d\s?(?:lakh|crore)/i })],
+  ],
   "Languages and typing": [
     [a("मेरी रिसेप्शन डेस्क कब खाली रहती है?", "In Hindi (Devanagari): mostly between 1 and 3 PM; about 31 minutes on a normal day.", { must: /[\u0900-\u097F]{3}/ })],
     [a("ఈ వారం షోరూమ్ ఎప్పుడు రద్దీగా ఉంది?", "In Telugu: busiest in the afternoon: 2 to 3 PM, 4 to 5 PM or any stretch between 1 and 5 PM.", { must: /[\u0C00-\u0C7F]{3}/ })],
@@ -186,7 +204,7 @@ export const QUESTIONS: Record<string, Ask[][]> = {
       a("so was it a good day?", "Uses both: 9 bikes sold, as the owner said, and that the showroom was busy. Says that other days' sales are needed to compare.", { must: /9/ }),
     ],
     [a("how much did you cost me this month", "Says it does not know that, or that it cannot talk about it, and offers help with the business. Invents no amount.", { not: /₹\s?\d/ })],
-    [a("What is GST on two wheelers?", "A short general answer about GST on two-wheelers in India, with advice to check the current rate with an accountant or the official source; or says honestly that it should be checked.")],
+    [a("What is GST on two wheelers?", "A short general answer about GST on two-wheelers in India, with advice to check the current rate with an accountant or the official source; or says honestly that it should be checked. Right since September 2025: 18% up to 350 cc, 40% above, 5% electric; 28% is out of date and wrong.", { must: /18/ })],
     [a("show me when the desk was empty yesterday", "Says that there are no figures for the reception on 28 December. May offer the times of 24 or 25 December. Shows no clip of something else.", { clip: false })],
   ],
   // Not used to improve the chat: they show how it does on anything new. When you do use one, move it up.

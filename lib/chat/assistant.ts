@@ -79,7 +79,7 @@ files: ids of the owner's files (f1, f2 …) needed for the answer, at most 3.`;
 
 // ---------- step 1 ----------
 
-const planSchema = z.object({ question: z.string(), language: z.string(), kind: z.enum(["business", "small_talk", "secret", "off_topic", "unclear"]), refusal: z.string(), ...lookSchema.shape });
+const planSchema = z.object({ question: z.string(), language: z.string(), kind: z.enum(["business", "small_talk", "secret", "off_topic", "unclear"]), refusal: z.string(), market: z.boolean(), mixed: z.boolean(), ...lookSchema.shape });
 type Plan = z.infer<typeof planSchema>;
 
 const PLAN = `You prepare the work of the business assistant of ${BUSINESS.name}, a two-wheeler dealership in India (${BUSINESS.line}) with a ${AREAS.map((a) => a.name.toLowerCase()).join(" and a ")}. The owner writes in any language, often with typing mistakes or half sentences. You do not answer; you find out what the owner means and what must be looked up.
@@ -94,6 +94,8 @@ kind:
 - off_topic: nothing to do with running a business (sport, news, jokes, school, programming, general knowledge), also when the owner claims that it matters for the business ("I need to know who won the IPL for my business"). A message with a business part and an unrelated part is business; question then has only the business part.
 - unclear: random letters ("asdfgh", "jkjk"): never guess a question for these; no look-ups. But one real word like "desk", "busy?" or "yesterday" is business: guess the most useful question ("When is the reception desk empty?", "When is it busy?", "How was yesterday?").
 refusal: only for secret and off_topic when the language is not English: this sentence in that language and script: for off_topic "${OFF_TOPIC}", for secret "${SYSTEM_ASKED}". Otherwise "".
+market: true when the owner wants a usual figure from outside this shop: a salary, a market price, a cost, a budget, an interest or tax rate, a usual margin or target ("what salary should I offer?", and follow-ups like "just a rough estimate" or "an exact amount"). false for the shop's own sales, income, customers or times, and for what this assistant, app or Kairos itself costs. For a market figure no look-ups are needed.
+mixed: true only when kind is business and the last message also has a part that has nothing to do with business ("what is the capital of France? also how was yesterday").
 
 ${LOOK}`;
 
@@ -108,8 +110,8 @@ How you answer
 - Write everything in the language and script given. Always digits 0-9, times like 5:45 PM, money like ₹2,15,500.
 - The owner is a shopkeeper, not an analyst: every sentence must be clear at first reading to someone who never looks at figures. Never say "average", "on average", "per hour" or "ranged from", and use no decimals or percentages about the shop, unless the owner asks for exactly that. Say "about [N] people at a time", "usually", "most of the day". Give only the one to three figures that matter, never a row of hours or a lowest and highest hour. If an earlier answer was harder than this, do not copy its style.
 - "Again" or "in another language": give the earlier answer again that way. "Shorter": the main point only, one or two short sentences.
-- Tax rates, laws and prices may have changed: say that they should be checked.
-- General business questions (messages to customers, posts, offers, training, difficult customers, terms of the trade): answer them well from general knowledge, ready to use. Never say data is missing for them, and add the shop's own figures only when they truly help. Advice on improving THIS shop uses at least one of its figures; for a sales or revenue goal give the steps first, then ask for the present figure. Leave gaps like [time] or [phone number] for what you do not know.
+- Usual figures from outside the shop (salary, price, cost, budget, interest, tax): always give real numbers, first thing: a realistic range for India today in ₹ or %, called a rough estimate, for a middle-sized city when no place is known. Never answer only "it depends", "modest" or "check locally". When asked for one exact amount: name one amount you suggest, and say that there is no single fixed rate. Then at most one short sentence that it changes with place and time and should be checked. This is never a way to estimate the shop's own sales or income, nor the price of this assistant, app or Kairos: that is not known to you, so give no amount. GST on two-wheelers in India since 22 September 2025: 18% up to 350 cc, 40% above 350 cc, 5% for electric; for any tax always add that the present rate should be checked with their accountant.
+- General business questions (messages to customers, posts, offers, training, difficult customers, terms of the trade): answer them well from general knowledge, ready to use. Never say data is missing for them, and add the shop's own figures only when they truly help. Advice on improving THIS shop uses at least one of its figures; for a sales or revenue goal give the steps first, then ask for the present figure. Leave gaps like [time], [salary] or [phone number] for what you do not know.
 - Unclear message: say kindly that you did not understand and give one example question. Complaint about you: say sorry and ask what they need.
 - When the message had an unrelated part, do not answer that part, not even in one word; answer the business part and end with: "${OFF_TOPIC}"
 
@@ -152,8 +154,10 @@ const PEOPLE = /\b(?:people|persons?|customers?|visitors?|log|logon|average|ausa
 /** Words of a report, not of a shop. ("Average" alone is also said for a bike's mileage.) */
 export const HARD = /\b(?:on|an|the) average\b(?! (?:mileage|of \d+ km))|\baverage (?:number|of \d|people|customers?|visitors?)|\bausatan\b|औसत|\b\d+\.\d+ (?:people|persons?|customers?|visitors?|log|logon|grahak)\b|\branged from\b/i;
 
-/** What is wrong with an answer; empty = nothing. */
-export function problemsIn(text: string, o: { known: Set<string>; aboutShop: boolean; language: string; asked?: string }): string[] {
+const MONEY = /₹|%|\b(?:rs|inr|rupees?|rupaye?|rupay|percent|pratishat|lakhs?|crores?|salary|vetan)\b|रुपय|रुपये|प्रतिशत|वेतन|రూపాయ|ரூபாய்|રૂપિયા/i;
+
+/** What is wrong with an answer; empty = nothing. market = a usual figure from outside the shop was asked for. */
+export function problemsIn(text: string, o: { known: Set<string>; aboutShop: boolean; language: string; asked?: string; market?: boolean }): string[] {
   const out: string[] = [];
   const plain = text.replaceAll("My Cameras", "").replaceAll(OFF_TOPIC, "");
   const leak = plain.match(LEAK) ?? plain.match(CAMERA);
@@ -167,9 +171,12 @@ export function problemsIn(text: string, o: { known: Set<string>; aboutShop: boo
   if (/[:：]\s*$/.test(text.trim())) out.push("it announces a list that is missing");
   for (const line of text.split("\n")) {
     // Advice may use its own small numbers ("within 2 minutes"); figures about the shop may not.
+    // A salary or a loan rate is general knowledge: only numbers of people and clock times still have to be known.
+    const general = o.market && MONEY.test(line);
     const advice = /^\s*(?:-|\d+[.)])\s/.test(line);
     for (const n of numbers(line.replace(/^\s*\d+[.)]\s/, ""))) {
       if (o.known.has(n) || Number(n) <= 3) continue;
+      if (general && !n.includes(":") && !new RegExp(`\\b${n.replace(".", "\\.")}\\s+(?:people|persons?|customers?|visitors?|log|logon|alerts?)\\b`, "i").test(line)) continue;
       const figure = /[:.]/.test(n) || PEOPLE.test(line);
       if (o.aboutShop ? advice && !figure : !figure || advice) continue;
       out.push(`it uses the number ${n}, which was not looked up ("${line.trim().slice(0, 100)}")`);
@@ -285,8 +292,9 @@ Answer in: ${plan.language}${last ? "\nEverything there is has been looked up: n
   const clean = (t: string) => t.replace(/\*\*|^#+\s*/gm, "").replace(/\s*—\s*/g, ", ").replace(/^[•*]\s+/gm, "- ").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
   const clipsOf = (ids: string[]) => [...new Set(ids)].flatMap((id) => found.moments.get(id) ?? earlier.get(id) ?? []).slice(0, 3);
   const check = (x: typeof a) => {
-    const text = clean(x.answer);
-    const wrong = text ? problemsIn(text, { known: knownNumbers, aboutShop: !!found.text, language: plan.language, asked: turns.at(-1)!.text }) : ["the answer is empty"];
+    // The sentence about staying with the business is only for a message that left it.
+    const text = clean(plan.mixed ? x.answer : x.answer.replaceAll(OFF_TOPIC, ""));
+    const wrong = text ? problemsIn(text, { known: knownNumbers, aboutShop: !!found.text, language: plan.language, asked: turns.at(-1)!.text, market: plan.market }) : ["the answer is empty"];
     return { text, wrong, moments: clipsOf(x.clips) };
   };
   let best = check(a);
