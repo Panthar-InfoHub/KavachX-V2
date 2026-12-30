@@ -16,7 +16,7 @@ const OPTIONS: { value: Engine; name: string; lines: string[] }[] = [
   {
     value: "WATCHER",
     name: "New engine",
-    lines: ["Looks at a picture every 10 s, only when something changed.", "A few cents per camera per hour; can stay on."],
+    lines: ["Looks at pictures, only when something changed.", "A few cents per camera per hour; can stay on."],
   },
 ];
 

@@ -48,8 +48,8 @@ const JUDGED = 200;
 /** Nearest notes in meaning, and how many moments the "similar" part shows at most. */
 const NEAR_NOTES = 250;
 const SIMILAR = 50;
-/** Notes of one camera at most this far apart belong to the same moment. */
-const SAME_MOMENT_S = 60;
+/** Notes of one camera at most this far apart belong to the same moment (smart watching: a picture about every 60 s). */
+const SAME_MOMENT_S = 75;
 
 export async function runSearch(opts: {
   q: string;

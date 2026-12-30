@@ -7,6 +7,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { secretMatches } from "@/lib/secret";
 import { effectiveEngine, getMasterEngine } from "@/lib/engine";
+import { getSmartWatching } from "@/lib/smart-watching";
 import { isProblemCode, isWatcherError, toAiError } from "@/lib/problems";
 import { Prisma } from "@/lib/generated/prisma/client";
 
@@ -54,8 +55,9 @@ export async function readBody<T>(
 
 /** Cameras the watcher should handle (effective engine WATCHER), with their active rules. */
 export async function workerConfig() {
-  const [master, cameras] = await Promise.all([
+  const [master, smart, cameras] = await Promise.all([
     getMasterEngine(),
+    getSmartWatching(),
     prisma.camera.findMany({
       orderBy: { name: "asc" },
       relationLoadStrategy: "join",
@@ -64,6 +66,7 @@ export async function workerConfig() {
   ]);
   return {
     masterEngine: master,
+    smart,
     serverTime: new Date().toISOString(),
     cameras: cameras
       .filter((c) => effectiveEngine(c, master) === "WATCHER")

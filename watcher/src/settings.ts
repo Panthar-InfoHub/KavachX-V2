@@ -47,7 +47,8 @@ export const settings = {
   motionMinChanged: num("MOTION_MIN_CHANGED", 0.005),
   /** Ignore this top share of the picture (the camera's clock text changes every second). */
   motionIgnoreTop: num("MOTION_IGNORE_TOP", 0.12),
-  /** Smart guard (smart.ts): how often a changed picture goes to the AI. SMART_GUARD=0 = every changed picture. */
+  /** Smart guard (smart.ts): how often a changed picture goes to the AI. Only until the app sends its own choice
+   *  (Control Room), which main.ts puts here. */
   smart: {
     on: process.env.SMART_GUARD !== "0",
     bigGapS: num("SMART_BIG_S", 20),

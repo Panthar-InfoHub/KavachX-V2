@@ -18,8 +18,8 @@ export interface Moment {
 
 /** Nearest descriptions fetched before grouping (the Search page asks for more). */
 const NEAREST = 60;
-/** Matching pictures at most this far apart belong to the same moment. */
-const SAME_MOMENT_S = 60;
+/** Matching pictures at most this far apart belong to the same moment (smart watching: a picture about every 60 s). */
+const SAME_MOMENT_S = 75;
 /** Below this closeness a description is not shown at all. gemini-embedding-2 scores good matches
  *  only ~0.4–0.55 (measured 22 Dec), so the cut-off is low and the ranking does the work. */
 const MIN_SCORE = 0.3;

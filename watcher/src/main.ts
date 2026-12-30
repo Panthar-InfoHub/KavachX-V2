@@ -8,6 +8,7 @@ import { appApi, type DescriptionOut } from "./app-api.ts";
 import { GeminiProvider } from "./ai/gemini.ts";
 import { CameraWorker } from "./camera.ts";
 import { settings } from "./settings.ts";
+import { timingsText, withChoice } from "./smart.ts";
 import { usage } from "./usage.ts";
 import { log } from "./log.ts";
 import { embedText, embedTexts } from "./ai/embed.ts";
@@ -28,6 +29,9 @@ async function refreshConfig() {
   try {
     const cfg = await appApi.config();
     lastConfigOkAt = Date.now();
+    const smart = withChoice(settings.smart, cfg.smart);
+    if (timingsText(smart) !== timingsText(settings.smart)) log.info("watcher", `smart guard now: ${timingsText(smart)}`);
+    settings.smart = smart;
     const wanted = new Map(cfg.cameras.filter((c) => c.isOn).map((c) => [c.id, c]));
 
     for (const [id, w] of workers) {
@@ -108,7 +112,7 @@ function every(seconds: number, fn: () => Promise<void>) {
 log.info(
   "watcher",
   `starting · app ${settings.appUrl} · model ${ai.model} (${settings.aiMediaResolution} detail, ${settings.aiThinking} thinking) · ` +
-    `1 picture / ${settings.frameIntervalS} s · smart guard ${settings.smart.on ? `big ${settings.smart.bigGapS} s, small ${settings.smart.smallGapS} s` : "off"}${settings.dryRun ? " · DRY RUN" : ""}`
+    `1 picture / ${settings.frameIntervalS} s · smart guard ${timingsText(settings.smart)}${settings.dryRun ? " · DRY RUN" : ""}`
 );
 const server = startServer();
 const timers = [

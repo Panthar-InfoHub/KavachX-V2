@@ -13,7 +13,13 @@ export type CameraConfig = {
   rules: { id: string; text: string; strictText: string; cooldownMinutes: number }[];
 };
 
-export type WorkerConfig = { masterEngine: string; serverTime: string; cameras: CameraConfig[] };
+export type WorkerConfig = {
+  masterEngine: string;
+  serverTime: string;
+  /** Control Room → How often to look (seconds). Missing = an older app. */
+  smart?: { on: boolean; big: number; small: number };
+  cameras: CameraConfig[];
+};
 
 export type DescriptionOut = {
   cameraId: string;

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 
 for (const k of ["APP_URL", "WORKER_TOKEN"]) process.env[k] ??= "http://test";
-const { whySend } = await import("../src/smart.ts");
+const { whySend, withChoice } = await import("../src/smart.ts");
 const { bikeContact } = await import("../src/bike.ts");
 const { AlertTracker } = await import("../src/alerts.ts");
 
@@ -34,6 +34,12 @@ assert.equal(whySend({ share: 0.099, sinceS: 20, secondLook: false }, on, limits
 assert.ok(whySend({ share: 0, sinceS: 10, secondLook: true }, on, limits), "second look: at once, even when nothing moved");
 assert.equal(whySend({ share: 0, sinceS: 10, secondLook: true }, off, limits), null, "off: no second look");
 
+// The app's choice (Control Room).
+assert.deepEqual(withChoice(on, { on: true, big: 30, small: 120 }), { ...on, bigGapS: 30, smallGapS: 120 }, "the app's timings");
+assert.equal(withChoice(on, { on: false, big: 20, small: 60 }).on, false, "switched off in the app");
+assert.deepEqual(withChoice(on, undefined), on, "an older app: nothing changes");
+assert.deepEqual(withChoice(on, { on: true, big: 0, small: 60 }), on, "a wrong value is ignored");
+
 // Alerts: one hit asks for a second look; after the second hit the alert is raised and the cool-down is quiet.
 const rule = { id: "r1", text: "someone at the desk", strictText: "", cooldownMinutes: 5 };
 const tracker = new AlertTracker("c1", "test", "x/y");
@@ -54,6 +60,15 @@ tracker.onResult([rule], hit, at(40));
 assert.equal(raised, 1, "two hits in a row: alert");
 tracker.onResult([rule], hit, at(60));
 assert.equal(tracker.waiting([rule], at(70)), false, "no extra pictures during the cool-down");
+// Every pair the page allows has a price, and slower never costs more.
+const o = await import(new URL("../../lib/smart-options.ts", import.meta.url).href);
+for (const big of o.BIG_CHOICES) for (const small of o.SMALL_CHOICES) {
+  const s = { on: true, big, small };
+  assert.equal(o.isSmartWatching(s), big <= small, `allowed: ${big}/${small}`);
+  if (big <= small) assert.ok(o.monthlyRupees(s) > 0 && o.monthlyRupees(s) < o.monthlyRupees({ ...s, on: false }), `price: ${big}/${small}`);
+}
+for (const bad of [null, {}, { on: true, big: 1, small: 60 }, { on: "yes", big: 20, small: 60 }]) assert.equal(o.isSmartWatching(bad), false);
+
 // The bike test must be the same as the app's.
 const app = (await import(new URL("../../lib/report/figures.ts", import.meta.url).href)) as { bikeInterestIn: (t: string) => boolean };
 for (const [text, want] of [

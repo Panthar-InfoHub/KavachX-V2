@@ -198,7 +198,7 @@ export function dayFigures(day: string, kind: AreaKind, seen: Seen[], open: numb
   // Most people at once: the count must hold for two records in a row.
   let peak: DayFigures["peak"] = null;
   for (let n = 0; n + 1 < items.length; n++) {
-    if (items[n + 1].s - items[n].s > 120) continue;
+    if (items[n + 1].s - items[n].s > 130) continue;
     const p = Math.min(items[n].people, items[n + 1].people);
     if (p > (peak?.people ?? 0)) peak = { people: p, at: minute(items[n].s) };
   }

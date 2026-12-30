@@ -15,6 +15,14 @@ export type SmartTimings = {
   bigShare: number;
 };
 
+/** The timings with the app's choice in place. Anything odd is ignored: the timings stay as they are. */
+export function withChoice(t: SmartTimings, c: { on: boolean; big: number; small: number } | undefined): SmartTimings {
+  const ok = c && typeof c.on === "boolean" && [c.big, c.small].every((s) => Number.isFinite(s) && s >= 10 && s <= 600);
+  return ok ? { ...t, on: c.on, bigGapS: c.big, smallGapS: c.small } : t;
+}
+
+export const timingsText = (t: SmartTimings) => (t.on ? `big ${t.bigGapS} s, small ${t.smallGapS} s` : "off");
+
 export type Look = {
   /** Share of the picture that changed since the last one sent to the AI (0–1). */
   share: number;
