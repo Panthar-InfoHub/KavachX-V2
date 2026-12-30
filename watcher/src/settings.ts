@@ -47,6 +47,13 @@ export const settings = {
   motionMinChanged: num("MOTION_MIN_CHANGED", 0.005),
   /** Ignore this top share of the picture (the camera's clock text changes every second). */
   motionIgnoreTop: num("MOTION_IGNORE_TOP", 0.12),
+  /** Smart guard (smart.ts): how often a changed picture goes to the AI. SMART_GUARD=0 = every changed picture. */
+  smart: {
+    on: process.env.SMART_GUARD !== "0",
+    bigGapS: num("SMART_BIG_S", 20),
+    smallGapS: num("SMART_SMALL_S", 60),
+    bigShare: num("SMART_BIG_SHARE", 0.1),
+  },
   /** Send one picture at least this often even if nothing changed (so search knows it was empty). */
   forceSendMinutes: num("FORCE_SEND_MINUTES", 10),
 

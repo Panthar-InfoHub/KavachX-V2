@@ -108,7 +108,7 @@ function every(seconds: number, fn: () => Promise<void>) {
 log.info(
   "watcher",
   `starting · app ${settings.appUrl} · model ${ai.model} (${settings.aiMediaResolution} detail, ${settings.aiThinking} thinking) · ` +
-    `1 picture / ${settings.frameIntervalS} s${settings.dryRun ? " · DRY RUN" : ""}`
+    `1 picture / ${settings.frameIntervalS} s · smart guard ${settings.smart.on ? `big ${settings.smart.bigGapS} s, small ${settings.smart.smallGapS} s` : "off"}${settings.dryRun ? " · DRY RUN" : ""}`
 );
 const server = startServer();
 const timers = [

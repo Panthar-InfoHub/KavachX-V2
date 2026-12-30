@@ -39,6 +39,18 @@ export class AlertTracker {
     this.path = mediamtxPath;
   }
 
+  /** A rule was hit, but not often enough yet for an alert: the next picture decides (smart guard). */
+  waiting(rules: Rule[], now: Date): boolean {
+    return rules.some((rule) => {
+      const s = this.streaks.get(rule.id);
+      return (
+        !!s &&
+        now.getTime() - s.last.getTime() <= settings.hitWindowS * 1000 &&
+        now.getTime() - (this.lastAlertAt.get(rule.id) ?? 0) >= rule.cooldownMinutes * 60_000
+      );
+    });
+  }
+
   /** Called after every AI answer with the rules it said match this picture. */
   onResult(rules: Rule[], hits: { ruleId: string; reason: string }[], at: Date) {
     const hitById = new Map(hits.map((h) => [h.ruleId, h.reason]));

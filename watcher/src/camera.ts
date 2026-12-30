@@ -4,8 +4,10 @@ import type { CameraConfig, DescriptionOut } from "./app-api.ts";
 import type { VisionProvider } from "./ai/types.ts";
 import { FrameSource } from "./frames.ts";
 import { AlertTracker } from "./alerts.ts";
+import { bikeContact } from "./bike.ts";
 import { changedShare, thumb } from "./motion.ts";
 import { settings } from "./settings.ts";
+import { whySend } from "./smart.ts";
 import { usage } from "./usage.ts";
 import { log } from "./log.ts";
 import { classify, ProblemTracker, type ProblemCode } from "./problem.ts";
@@ -22,6 +24,8 @@ export class CameraWorker {
   private busy = false;
   private lastSentThumb: Buffer | null = null;
   private lastSentAt = 0;
+  /** The last picture showed someone at a bike: the next one confirms it. */
+  private bikeLook = false;
   private capWarned = false;
   private readonly problems = new ProblemTracker();
   private lastPictureAt = Date.now();
@@ -64,7 +68,8 @@ export class CameraWorker {
   }
 
   private async onFrame(jpeg: Buffer, at: Date) {
-    this.lastPictureAt = Date.now();
+    const now = Date.now();
+    this.lastPictureAt = now;
     usage.add(this.cfg.id, { framesSeen: 1, secondsOn: settings.frameIntervalS });
     if (this.busy) {
       usage.add(this.cfg.id, { framesSkipped: 1 }); // still waiting for the last AI answer
@@ -74,13 +79,15 @@ export class CameraWorker {
     try {
       const small = await thumb(jpeg);
       const share = this.lastSentThumb ? changedShare(small, this.lastSentThumb) : 1;
-      const forced = Date.now() - this.lastSentAt >= settings.forceSendMinutes * 60_000;
-      if (share < settings.motionMinChanged && !forced) {
+      const why = whySend(
+        { share, sinceS: (now - this.lastSentAt) / 1000, secondLook: this.bikeLook || this.alerts.waiting(this.cfg.rules, at) },
+        settings.smart,
+        { minShare: settings.motionMinChanged, forceS: settings.forceSendMinutes * 60, frameS: settings.frameIntervalS }
+      );
+      if (!why) {
         usage.add(this.cfg.id, { framesSkipped: 1 });
         return;
       }
-      const why = forced && share < settings.motionMinChanged ? "regular check" : `${(share * 100).toFixed(1)}% changed`;
-
       if (usage.callsToday(this.cfg.id) >= settings.dailyCapPerCamera) {
         usage.add(this.cfg.id, { framesSkipped: 1 });
         if (!this.capWarned) log.warn(this.cfg.name, `daily cap of ${settings.dailyCapPerCamera} AI calls reached, AI paused until midnight (IST)`);
@@ -93,16 +100,17 @@ export class CameraWorker {
       if (settings.dryRun) {
         log.info(this.cfg.name, `would send to AI (${why})`);
         this.lastSentThumb = small;
-        this.lastSentAt = Date.now();
+        this.lastSentAt = now;
         return;
       }
 
       const rules = this.cfg.rules;
       const r = await this.ai.describe({ jpeg, instructions: this.cfg.instructions, rules: rules.map((x) => x.text) });
       this.problems.ok();
+      this.bikeLook = !this.bikeLook && bikeContact(r.scene.description);
       // Only after a good answer: a failed call is simply tried again with the next picture.
       this.lastSentThumb = small;
-      this.lastSentAt = Date.now();
+      this.lastSentAt = now;
       usage.add(this.cfg.id, { aiCalls: 1, inputTokens: r.inputTokens, outputTokens: r.outputTokens, estCostUsd: r.costUsd });
 
       const hits = r.scene.rule_hits

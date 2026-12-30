@@ -143,7 +143,8 @@ export function dayFigures(day: string, kind: AreaKind, seen: Seen[], open: numb
       if (kind === "desk" ? i.customers >= 3 : i.people >= 10) x.crowd += w;
       if (i.empty) x.empty += w;
       if (i.papers) x.papers += w;
-      if (i.bikes) x.bikes += w;
+      // "At least": pictures can be a minute apart (smart guard), so one record says little about the time after it.
+      if (i.bikes) x.bikes += Math.max(0, Math.min(b, i.s + TWICE_S) - a);
       a = b;
     }
   }
