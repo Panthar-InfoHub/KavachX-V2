@@ -1,13 +1,14 @@
 // Photos and documents attached in the chat: checked, stored in R2, turned into text once.
 // Sheets and Word files are read by our own code; photos and PDFs by the AI on the VM. Server-side only.
 import { randomUUID } from "node:crypto";
+import heicConvert from "heic-convert";
 import mammoth from "mammoth";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { deleteObject, putObject } from "@/lib/r2";
 import { dayLong } from "@/lib/report/format";
 import { numbers } from "@/lib/report/words";
-import { writeOnVm } from "@/lib/vm-worker";
+import { chatOnVm } from "@/lib/vm-worker";
 import { dayKey } from "@/lib/when";
 import { cleanFacts, FACT_RULES, factSchema, type Fact } from "./owner";
 import { readSheet } from "./sheet";
@@ -58,9 +59,22 @@ async function understand(name: string, given: { text: string } | { mime: string
   const top = `Today is ${dayLong(today)} (${today}). File name: "${name}".`;
   const answer =
     "text" in given
-      ? await writeOnVm(READ, `${top}\n\nIts text${given.text.length > 40_000 ? " (first part)" : ""}:\n<<<\n${given.text.slice(0, 40_000)}\n>>>`, j)
-      : await writeOnVm(READ, `${top} The file is attached.`, j, false, [{ mime: given.mime, data: Buffer.from(given.bytes).toString("base64") }]);
+      ? await chatOnVm(READ, `${top}\n\nIts text${given.text.length > 40_000 ? " (first part)" : ""}:\n<<<\n${given.text.slice(0, 40_000)}\n>>>`, j)
+      : await chatOnVm(READ, `${top} The file is attached.`, j, { files: [{ mime: given.mime, data: Buffer.from(given.bytes).toString("base64") }] });
   return readSchema.parse(answer);
+}
+
+/** The AI cannot read iPhone pictures (HEIC), so it gets a JPEG. The file itself is stored as it came. */
+export async function readable(mime: string, bytes: Uint8Array): Promise<{ mime: string; bytes: Uint8Array }> {
+  if (mime !== "image/heic") return { mime, bytes };
+  try {
+    const jpeg = async (quality: number) => new Uint8Array(await heicConvert({ buffer: bytes, format: "JPEG", quality }));
+    const good = await jpeg(0.8);
+    return { mime: "image/jpeg", bytes: good.length > MAX_BYTES ? await jpeg(0.4) : good };
+  } catch (e) {
+    console.error(`chat photo: ${(e as Error).message}`);
+    throw new FileProblem("I couldn't open this photo. Please save it as JPG and attach it again.");
+  }
 }
 
 /** Facts whose number is not in the file are left out. */
@@ -73,7 +87,7 @@ export function provenFacts(facts: Fact[], content: string): Fact[] {
 export async function readAttachment(name: string, bytes: Uint8Array) {
   const kind = kindOf(name, bytes);
   if (kind.read === "ai") {
-    const r = await understand(name, { mime: kind.mime, bytes });
+    const r = await understand(name, await readable(kind.mime, bytes));
     return { mime: kind.mime, business: r.business, about: r.about, content: r.content, facts: provenFacts(cleanFacts(r.facts, 8), r.content) };
   }
   let text: string;

@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { addDays, dayLong, dayMonth } from "@/lib/report/format";
-import { writeOnVm } from "@/lib/vm-worker";
+import { chatOnVm } from "@/lib/vm-worker";
 import { dayKey } from "@/lib/when";
 import type { SavedFact } from "./types";
 
@@ -72,7 +72,7 @@ ${conversation}
 Facts in the owner's last message?`;
   const j = z.toJSONSchema(notesSchema) as { $schema?: string };
   delete j.$schema;
-  return cleanFacts(notesSchema.parse(await writeOnVm(NOTES, prompt, j, true)).facts, 10);
+  return cleanFacts(notesSchema.parse(await chatOnVm(NOTES, prompt, j, { helper: true })).facts, 10);
 }
 
 /** Saves facts; the same topic and days (or the very same words) again replaces the old one. */

@@ -145,7 +145,7 @@ globalThis.fetch = async (input, init) => {
   // The two chat steps on the small model = the tested model failed or was too slow.
   if (c.quick && /^You (?:prepare the work of the business|are Kairos's friendly)/.test(c.system)) tally.get(m.id)!.fallbacks++;
   try {
-    return Response.json({ answer: await send(c.quick ? SMALL : m, c) });
+    return Response.json({ answer: await send(c.quick && m.by === "google" ? SMALL : m, c) });
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 500 });
   }

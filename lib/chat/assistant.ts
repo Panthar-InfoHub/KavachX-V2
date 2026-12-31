@@ -10,7 +10,7 @@ import { z } from "zod";
 import { AREAS, BUSINESS } from "@/lib/report/business";
 import { addDays, clock12, dayLong } from "@/lib/report/format";
 import { numbers } from "@/lib/report/words";
-import { chatOnVm, writeOnVm } from "@/lib/vm-worker";
+import { chatOnVm } from "@/lib/vm-worker";
 import { dayKey } from "@/lib/when";
 import { allowed, OFF_TOPIC, type Reply, SYSTEM_ASKED } from "./chat";
 import { knownDays } from "./facts";
@@ -18,26 +18,7 @@ import { type Found, join, lookAt, lookUp, rulesNow } from "./lookup";
 import { type Fact, learn, news, NOTHING_KNOWN, type Owner, ownerText } from "./owner";
 import type { ChatMoment, Turn } from "./types";
 
-/** quick = the small, fast model; strong = the better one. */
-const QUICK_PLAN = process.env.CHAT_PLAN === "quick";
-const QUICK_ANSWER = process.env.CHAT_ANSWER === "quick";
-
 const LIMIT_REACHED = "That's all the questions I can answer today. Please come back tomorrow.";
-
-/** The stronger model now and then hangs or is overloaded: then the quick one answers. */
-async function write(system: string, prompt: string, schema: unknown, quick: boolean): Promise<unknown> {
-  if (quick) return writeOnVm(system, prompt, schema, true);
-  let timer: NodeJS.Timeout | undefined;
-  const late = new Promise<never>((_, no) => (timer = setTimeout(() => no(new Error("took too long")), 22_000)));
-  try {
-    return await Promise.race([chatOnVm(system, prompt, schema), late]);
-  } catch (e) {
-    console.error(`chat: quick model used instead: ${(e as Error).message}`);
-    return writeOnVm(system, prompt, schema, true);
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 const jsonSchema = (s: z.ZodType) => {
   const j = z.toJSONSchema(s) as { $schema?: string };
@@ -123,9 +104,9 @@ Truth about this shop
 - When something usually happens (no day named): the usual hours first, then at most the longest or fullest time with its day. Never a list of single times.
 - How many people were there at a named time: "about [N] people at a time" for that hour.
 - Not known either: sales, names, who somebody is, whether a person in the showroom is staff or customer, waiting times, why something happened, the future. Never guess who a person is, or their religion, caste, health or character, and never blame staff: how long the desk is empty does not show how well people work.
-- Opening: lights on, then the first person. Closing: the last person, then lights off. A day marked CLOSED was closed.
+- Opening: lights on, then the first person. Closing: the last person, then lights off, for each area where they are known, also when other figures of that day are missing. A day marked CLOSED was closed.
 - Missing hours or days are not quiet ones: say there are no figures. What is true for one area says nothing about the other. Asked if you are sure: keep to the figure and say it is a close estimate, staff and customers together.
-- Do not claim more than the figures show: more people does not prove more sales, that an offer worked or that a day was good. Say what they show, and which figure would tell for sure. Never call the desk empty unless the empty times say so.
+- Do not claim more than the figures show: more people does not prove more sales, that an offer worked or that a day was good. Say what they show, and which figure would tell for sure. Never call the desk empty unless the empty times say so. Advice on covering the desk names the hours when it is empty longest, not the busiest hours.
 - Alerts that are not checked may be false: say so. Minutes at the bikes are the day's total of touching, sitting and looking by everybody, staff too: never the time one visitor spends.
 - What the owner told is fact: "you told me". When the owner only gives facts ("we sold 7 bikes"): just thank them in one sentence that repeats every figure, and add nothing else.
 
@@ -239,7 +220,7 @@ export async function reply(turns: Turn[], owner: Owner = NOTHING_KNOWN, typed =
   const top = `Now: ${dayLong(today)} (${today}), ${clock12((now.getTime() / 60_000 + 330) % 1440)}. Yesterday: ${dayLong(addDays(today, -1))} (${addDays(today, -1)}). Known days: ${days.first} to ${days.last}.${files ? `\nThe owner's files:\n${files}` : ""}`;
 
   const [plan, noted] = await Promise.all([
-    write(PLAN, `${top}\n\nConversation:\n${conversation}\n\nPrepare the owner's last message.`, jsonSchema(planSchema), QUICK_PLAN).then((x): Plan => planSchema.parse(x)),
+    chatOnVm(PLAN, `${top}\n\nConversation:\n${conversation}\n\nPrepare the owner's last message.`, jsonSchema(planSchema)).then((x): Plan => planSchema.parse(x)),
     // The question can be answered without this.
     typed
       ? learn(turns.map((t) => `${t.role === "user" ? "Owner" : "Assistant"}: ${t.text}`).join("\n"), now, [...new Set(owner.facts.map((f) => f.topic))]).catch((e: Error) => {
@@ -278,7 +259,7 @@ ${conversation}
 
 The owner's last message in full: ${plan.question}
 Answer in: ${plan.language}${last ? "\nEverything there is has been looked up: need_more is false." : ""}${extra}`;
-    return answerSchema.parse(await write(ANSWER, prompt, jsonSchema(answerSchema), QUICK_ANSWER));
+    return answerSchema.parse(await chatOnVm(ANSWER, prompt, jsonSchema(answerSchema)));
   };
 
   let a = await ask("", false);

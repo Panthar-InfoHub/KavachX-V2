@@ -44,9 +44,17 @@ export async function clipOnVm(path: string, start: Date, seconds: number): Prom
   return call("/clip", { path, start: start.toISOString(), seconds }, 60_000);
 }
 
-/** One of the two main steps of the business chat. The VM chooses the AI (and has a backup). */
-export async function chatOnVm(system: string, prompt: string, schema: unknown): Promise<unknown> {
-  return (await call<{ answer: unknown }>("/write", { system, prompt, schema, chat: true }, 30_000)).answer;
+/** Everything the business chat asks. The VM chooses the AI and asks it a second time when it fails.
+ *  helper = a small step next to the answer. files = one photo or PDF (base64) to read. */
+export async function chatOnVm(system: string, prompt: string, schema: unknown, o: { helper?: boolean; files?: { mime: string; data: string }[] } = {}): Promise<unknown> {
+  const files = o.files ?? [];
+  const ask = () => call<{ answer: unknown }>("/write", { system, prompt, schema, chat: true, quick: !!o.helper, files }, files.length ? 110_000 : 25_000);
+  // The connection itself failed (TypeError): nothing was asked yet.
+  const r = await ask().catch((e: Error) => {
+    if (e.name !== "TypeError") throw e;
+    return ask();
+  });
+  return r.answer;
 }
 
 /** Words from the AI in the given JSON shape. quick = the faster model, for the chat. files = one photo or PDF (base64) to read. */

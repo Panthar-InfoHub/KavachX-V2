@@ -182,12 +182,13 @@ export function dayFigures(day: string, kind: AreaKind, seen: Seen[], open: numb
   const there = (i: (typeof items)[number]) => (kind === "desk" ? i.customers : i.people) > 0;
   const lit = items.filter((i) => !i.night && i.s >= (on?.s ?? 5 * 3600) && i.s < (off?.s ?? DAY_S));
   const firstI = lit.findIndex((i, n) => there(i) && lit[n + 1] && there(lit[n + 1]) && lit[n + 1].s - i.s <= 180);
-  let lastI = -1;
-  for (let n = lit.length - 1; n > 0 && lastI < 0; n--) {
-    if (there(lit[n]) && there(lit[n - 1]) && lit[n].s - lit[n - 1].s <= 180) lastI = n;
-  }
+  // Before closing, people walk in and out of view and lamps go off one by one: one empty picture may lie
+  // between the two, and a dark one counts until the lights are off for good.
+  const evening = items.filter((i) => i.s >= (on?.s ?? 5 * 3600) && i.s < (off?.s ?? DAY_S));
+  const lastI = evening.findLastIndex((i, n) => there(i) && [evening[n - 1], evening[n - 2]].some((o) => o && there(o) && i.s - o.s <= 180));
   const first = firstI >= 0 && lightsOn !== null && known(lightsOn, lit[firstI].s) ? lit[firstI].s : null;
-  const last = lastI >= 0 && lightsOff !== null && known(lit[lastI].s, lightsOff) ? lit[lastI].end : null;
+  // Not until the next picture: that one can be minutes later, and its clip would show an empty room.
+  const last = lastI >= 0 && lightsOff !== null && known(evening[lastI].s, lightsOff) ? Math.min(evening[lastI].end, evening[lastI].s + LAST_S) : null;
 
   const steadyI =
     kind === "desk" && lightsOn !== null

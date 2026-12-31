@@ -4,6 +4,7 @@ import { after } from "next/server";
 import { allowed } from "@/lib/chat/chat";
 import { addFile, FileProblem, removeUnsent } from "@/lib/chat/files";
 import { NO_STORE, refuseOthers } from "@/lib/chat/own-page";
+import { OUR_PROBLEM } from "@/lib/chat/types";
 import { dayKey } from "@/lib/when";
 
 export const maxDuration = 120;
@@ -20,6 +21,6 @@ export async function POST(req: Request) {
   } catch (e) {
     if (e instanceof FileProblem) return Response.json({ error: e.message }, { status: 422 });
     console.error("chat file failed:", e);
-    return Response.json({ error: "I couldn't read this file just now. Please try again in a moment." }, { status: 503 });
+    return Response.json({ error: OUR_PROBLEM }, { status: 503 });
   }
 }

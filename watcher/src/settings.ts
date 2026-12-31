@@ -79,12 +79,13 @@ export const settings = {
   // Business chat: quick answers (two short calls per question)
   chatModel: str("CHAT_MODEL", "gemini-3.1-flash-lite"),
   chatTimeoutMs: num("CHAT_TIMEOUT_MS", 20_000),
-  /** The chat's two main steps: "openai" (needs OPENAI_API_KEY) or "gemini" (WRITE_MODEL). Without a key: gemini. */
+  /** The whole chat: "openai" (needs OPENAI_API_KEY), or "gemini" to switch back by hand (WRITE_MODEL, CHAT_MODEL). */
   chatProvider: str("CHAT_PROVIDER", "openai") as "openai" | "gemini",
   openAiKey: str("OPENAI_API_KEY", ""),
   openAiModel: str("OPENAI_MODEL", "gpt-6-luna"),
-  /** The app waits 22 s for a step: what is left after this is for Gemini as the backup. */
+  /** One try. The app waits 25 s for both tries, and 110 s when a photo or PDF is read. */
   openAiTimeoutMs: num("OPENAI_TIMEOUT_MS", 9_000),
+  openAiFileTimeoutMs: num("OPENAI_FILE_TIMEOUT_MS", 50_000),
 
   // Search (Phase 7)
   embedModel: str("EMBED_MODEL", "gemini-embedding-2"),

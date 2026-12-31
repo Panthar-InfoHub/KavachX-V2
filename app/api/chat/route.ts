@@ -6,7 +6,7 @@ import { reply } from "@/lib/chat/assistant";
 import { OFF_TOPIC, type Reply } from "@/lib/chat/chat";
 import { NO_STORE, refuseOthers } from "@/lib/chat/own-page";
 import { earlierTurns, loadOwner, newTurn, saveAnswer, sentFiles } from "@/lib/chat/store";
-import { MAX_FILES, MAX_QUESTION } from "@/lib/chat/types";
+import { MAX_FILES, MAX_QUESTION, OUR_PROBLEM } from "@/lib/chat/types";
 
 export const maxDuration = 120;
 
@@ -40,6 +40,6 @@ export async function POST(req: Request) {
     return Response.json(await saveAnswer(earlier ? (parsed.data.chatId ?? null) : null, text, files, answer), NO_STORE);
   } catch (e) {
     console.error("chat failed:", e);
-    return Response.json({ error: "I couldn't answer just now. Please try again in a moment." }, { status: 503 });
+    return Response.json({ error: OUR_PROBLEM }, { status: 503 });
   }
 }

@@ -19,6 +19,9 @@ export type SavedInfo = {
   files: (Attached & { about: string; bytes: number; createdAt: string })[];
 };
 
+/** Shown when the assistant itself fails, after a second try. */
+export const OUR_PROBLEM = "Sorry, there is a problem on our side, not yours. We are working on it. Please try again in a few minutes.";
+
 export const MAX_QUESTION = 2_000;
 /** Earlier messages the assistant sees, so "and yesterday?" makes sense. */
 export const MAX_TURNS = 10;

@@ -5,6 +5,7 @@ import { bikeInterestIn, customersIn, dayFigures, deskEmptyIn, type Seen } from 
 import { buildData } from "../lib/report/summary";
 import { checked, checker, ownWords, plainWords } from "../lib/report/words";
 import { renderReport } from "../lib/report/pdf";
+import { emptyHours } from "../lib/chat/facts";
 
 let n = 0;
 const is = (a: unknown, b: unknown, what: string) => (assert.deepEqual(a, b, what), n++);
@@ -54,18 +55,41 @@ function madeUp(day: string, people = 3): Seen[] {
   return out;
 }
 const d1 = dayFigures("2026-12-24", "desk", madeUp("2026-12-24"), 9, 19);
-is([d1.lightsOn, d1.first, d1.last, d1.lightsOff], [480, 540, 1140, 1140], "times of the day");
+is([d1.lightsOn, d1.first, d1.last, d1.lightsOff], [480, 540, 1139, 1140], "times of the day");
 is(d1.missing, [{ from: 899, to: 960 }], "missing hour");
 is(d1.gaps, [{ from: 780, to: 800 }], "desk gap");
 is(Math.round(d1.hours[13].empty / 60), 20, "empty minutes");
 is(d1.hours[15].recorded, 0, "a missing hour is not an empty hour");
 is(d1.night.people, [], "nobody at night");
 
+{
+  // The evening of 30 December: pictures a minute or more apart, people in every second one, lamps going off.
+  const evening = (marks: [string, number, boolean][]) => {
+    const s = (t: string) => Date.parse(`2026-12-30T${t}+05:30`) / 1000;
+    const early = madeUp("2026-12-30").filter((x) => x.at < s("19:00:00")).map((x) => ({ ...x, text: "x" }));
+    const until: Seen[] = [];
+    for (let at = s("19:00:00"); at < s("21:00:00"); at += 60) until.push({ at, people: 0, night: false, text: "x" });
+    const dark: Seen[] = [];
+    for (let at = s("21:14:00"); at < s("23:59:00"); at += 600) dark.push({ at, people: 0, night: true, text: "x" });
+    return dayFigures("2026-12-30", "floor", [...early, ...until, ...marks.map(([t, people, night]) => ({ at: s(t), people, night, text: "x" })), ...dark], 9, 19);
+  };
+  const real = evening([
+    ["21:03:27", 1, false], ["21:04:27", 1, false], ["21:05:37", 3, true], ["21:06:37", 0, false], ["21:08:57", 2, true],
+    ["21:09:57", 0, false], ["21:11:07", 2, false], ["21:12:07", 0, false], ["21:13:07", 1, true], ["21:13:27", 1, true],
+  ]);
+  is([real.last, real.lightsOff], [1271, 1273], "people in and out of view until the lights go off");
+  const odd = evening([["21:03:27", 1, false], ["21:04:27", 1, false], ["21:05:37", 0, false], ["21:06:37", 0, false], ["21:07:37", 0, false], ["21:09:57", 2, false], ["21:11:07", 0, false], ["21:12:07", 0, false]]);
+  is(odd.last, 1265, "one odd record long after the last person does not count");
+}
+
 const closed = dayFigures("2026-12-25", "desk", madeUp("2026-12-25", 0).map((x) => ({ ...x, people: 0, text: "The area is empty, no people." })), 9, 19);
 const data = buildData("monthly", "2026-12-24", "2026-12-25", new Map([["kavach-site2/ch8", [d1, closed]]]), new Map(), []);
 is(data.areas[0].open, 1, "a closed day does not count");
 is(data.notes.some((x) => x.includes("closed on 25 December")), true, "closed day is named");
 is(data.without.length, 1, "area without figures is named");
+
+// The chat is told when the desk needs cover: not in the busiest hour
+is(Object.values(emptyHours(data.areas[0])), ["1–2 PM: 20 min. In all other hours hardly ever empty."], "empty hours are named");
 
 // Our own sentences must pass our own rules
 const own = plainWords(data);

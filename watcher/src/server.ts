@@ -4,7 +4,7 @@
 //   POST /embed  { texts: string[] }                      → { embeddings: number[][] }
 //   POST /clip   { path, start (ISO), seconds }           → { key, bytes }   (R2, watcher/search/…)
 //   POST /write  { system, prompt, schema, quick?, chat?, files? } → { answer, model, tokens }   (report words;
-//                quick = small helper steps; chat = the main steps of the business chat;
+//                chat = everything the business chat asks; quick = a small helper step;
 //                files = photos or PDFs the owner attached in the chat, base64)
 //   GET  /health                                          → { ok: true }
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -74,8 +74,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     const body = writeBody.safeParse(await readJson(req, 7_000_000));
     if (!body.success) return send(res, 400, { error: "invalid body" });
     const { system, prompt, schema, quick, chat, files } = body.data;
-    const r = chat && !files.length ? await writeChat(system, prompt, schema) : await writeJson(system, prompt, schema, quick, files);
-    log.info("server", `${files.length ? "attached file" : chat ? "chat" : quick ? "chat helper" : "report words"} · ${r.model} · ${r.ms} ms, ${r.inputTokens}/${r.outputTokens} tokens`);
+    const r = chat ? await writeChat(system, prompt, schema, quick, files) : await writeJson(system, prompt, schema, quick, files);
+    log.info("server", `${files.length ? "attached file" : quick ? "chat helper" : chat ? "chat" : "report words"} · ${r.model} · ${r.ms} ms, ${r.inputTokens}/${r.outputTokens} tokens`);
     return send(res, 200, r);
   }
 

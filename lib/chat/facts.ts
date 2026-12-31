@@ -3,9 +3,9 @@
 import { prisma } from "@/lib/prisma";
 import { AREAS, BUSINESS } from "@/lib/report/business";
 import type { DayFigures } from "@/lib/report/figures";
-import { addDays, clock12, dayMonth, dayShort, duration, hourLabel, one, percent } from "@/lib/report/format";
+import { addDays, clock12, dayMonth, dayShort, duration, hourLabel, hourRange, one, percent } from "@/lib/report/format";
 import { alertsFor, figuresFor } from "@/lib/report/report";
-import { buildData } from "@/lib/report/summary";
+import { type AreaSummary, buildData, stateOf } from "@/lib/report/summary";
 import { areaFacts } from "@/lib/report/words";
 import { searchDescriptions } from "@/lib/watcher-search";
 import { notesSaying } from "@/lib/word-match";
@@ -141,6 +141,17 @@ export async function gather(w: Wanted, now: Date): Promise<Gathered> {
     );
   }
 
+  // An evening alone is too little for the day's figures, but its closing time is known.
+  let notes = data.notes;
+  for (const area of AREAS) {
+    for (const d of figures.get(area.path) ?? []) {
+      const times = stateOf(d) === "none" ? dayTimes(d) : [];
+      if (!times.length) continue;
+      if (days === 1) notes = notes.filter((n) => n !== `There are no figures for the ${area.short} on this day.`);
+      notes = [...notes, `The ${area.short} has figures for only a small part of ${dayMonth(d.day)}, but this is known: ${times.join(", ")}.`];
+    }
+  }
+
   const live = AREAS.flatMap((area) => {
     const l = latest.find((x) => x.cameraId === idOf(area.path));
     return [l ? `${area.name}, ${clock12(minuteOf(l.capturedAt))}: ${l.peopleCount ?? 0} people in view. ${l.text}` : `${area.name}: no current view`];
@@ -155,8 +166,8 @@ export async function gather(w: Wanted, now: Date): Promise<Gathered> {
             note: `It is ${clock12(minuteOf(now))}. Today is not over: today's figures only run until now.`,
           }
         : {}),
-      areas: data.areas.map((a) => areaFacts(a, data)),
-      "missing or left out": data.notes,
+      areas: data.areas.map((a) => ({ ...areaFacts(a, data), ...emptyHours(a) })),
+      "missing or left out": notes,
       ...(days <= DETAIL_DAYS
         ? { "each day, hour by hour (only hours with figures)": AREAS.flatMap((a) => (figures.get(a.path) ?? []).map((d) => dayLine(a.name, d))).filter(Boolean) }
         : {}),
@@ -191,18 +202,33 @@ async function withWords(words: string[][], cameraIds: string[], range: { from: 
   return moments;
 }
 
-/** One day of one area in one line. */
-function dayLine(name: string, d: DayFigures): string {
+/** The hours in which the desk is empty longest. Said outright, or advice sends staff to the busiest hour instead. */
+export function emptyHours(a: Pick<AreaSummary, "area" | "hours">): Record<string, string> {
+  if (a.area.kind !== "desk") return {};
+  const most = a.hours.filter((h) => h.people !== null && Math.round(h.empty) >= 3).sort((x, y) => y.empty - x.empty);
+  return {
+    "hours when the desk is empty longest (cover is needed THEN)": most.length
+      ? `${most.slice(0, 3).map((h) => `${hourRange(h.hour)}: ${Math.round(h.empty)} min`).join("; ")}.${most.length > 3 ? "" : " In all other hours hardly ever empty."}`
+      : "none: hardly ever empty in any hour",
+  };
+}
+
+/** What is known about the opening and closing of one day. */
+function dayTimes(d: DayFigures): string[] {
   const t = (m: number | null) => (m === null ? null : clock12(m));
   const who = d.kind === "desk" ? "customer" : "person";
-  const times = [
+  return [
     d.lightsOn !== null && `lights on ${t(d.lightsOn)}`,
     d.first !== null && `first ${who} ${t(d.first)}`,
     d.steady !== null && `desk staffed without breaks from ${t(d.steady)}`,
     d.last !== null && `last ${who} ${t(d.last)}`,
     d.lightsOff !== null && `lights off ${t(d.lightsOff)}`,
-    d.peak && `most people at once ${d.peak.people} at ${t(d.peak.at)}`,
-  ].filter(Boolean);
+  ].filter((x) => x !== false);
+}
+
+/** One day of one area in one line. */
+function dayLine(name: string, d: DayFigures): string {
+  const times = [...dayTimes(d), ...(d.peak ? [`most people at once ${d.peak.people} at ${clock12(d.peak.at)}`] : [])];
   const hours = d.hours.flatMap((h, i) => {
     const working = i >= BUSINESS.openHour && i < BUSINESS.closeHour;
     if (h.recorded < 900 || (!working && h.people / h.recorded < 0.05)) return [];
