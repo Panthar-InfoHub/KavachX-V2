@@ -41,8 +41,27 @@ async function save(key: string, version: number, content: object) {
   });
 }
 
+/** Days worked out in the last minutes, or being worked out now. A day is about 1 MB of text to fetch, and one
+ *  chat question asks for the same day several times. */
+const recent = new Map<string, { at: number; figures: Promise<DayFigures> }>();
+const KEEP_MS = 5 * 60_000;
+
+function once(key: string, make: () => Promise<DayFigures>): Promise<DayFigures> {
+  const now = Date.now();
+  for (const [k, r] of recent) if (now - r.at >= KEEP_MS) recent.delete(k);
+  const had = recent.get(key);
+  if (had) return had.figures;
+  const mine = { at: now, figures: make() };
+  recent.set(key, mine);
+  // A failed one is not kept: the next question tries again.
+  mine.figures.catch(() => {
+    if (recent.get(key) === mine) recent.delete(key);
+  });
+  return mine.figures;
+}
+
 /** Figures per area for a range of days: saved ones, and the missing ones worked out now.
- *  Today is worked out fresh each time (the day is not over). */
+ *  Today is not saved (the day is not over), only kept for a few minutes. */
 export async function figuresFor(from: string, to: string): Promise<Map<string, DayFigures[]>> {
   const wanted = await daysWithRecords(from, to);
   const today = dayKey(new Date());
@@ -51,22 +70,27 @@ export async function figuresFor(from: string, to: string): Promise<Map<string, 
   const byKey = new Map(saved.map((r) => [r.key, r.content as unknown as DayFigures]));
 
   const missing = wanted.filter((w) => !byKey.has(key(w)));
+  const workOut = async (w: (typeof wanted)[number]) => {
+    const rows = await prisma.description.findMany({
+      where: { cameraId: w.id, capturedAt: { gte: ist(w.day), lt: ist(addDays(w.day, 1)) } },
+      select: { capturedAt: true, text: true, peopleCount: true, isNight: true },
+      orderBy: { capturedAt: "asc" },
+    });
+    const f = dayFigures(
+      w.day,
+      AREAS.find((a) => a.path === w.path)!.kind,
+      rows.map((r) => ({ at: r.capturedAt.getTime() / 1000, text: r.text, people: r.peopleCount, night: r.isNight })),
+      BUSINESS.openHour,
+      BUSINESS.closeHour
+    );
+    if (w.day < today) await save(key(w), FIGURES_VERSION, f);
+    return f;
+  };
   const work = async () => {
     for (let w = missing.shift(); w; w = missing.shift()) {
-      const rows = await prisma.description.findMany({
-        where: { cameraId: w.id, capturedAt: { gte: ist(w.day), lt: ist(addDays(w.day, 1)) } },
-        select: { capturedAt: true, text: true, peopleCount: true, isNight: true },
-        orderBy: { capturedAt: "asc" },
-      });
-      const f = dayFigures(
-        w.day,
-        AREAS.find((a) => a.path === w.path)!.kind,
-        rows.map((r) => ({ at: r.capturedAt.getTime() / 1000, text: r.text, people: r.peopleCount, night: r.isNight })),
-        BUSINESS.openHour,
-        BUSINESS.closeHour
-      );
-      if (w.day < today) await save(key(w), FIGURES_VERSION, f);
-      byKey.set(key(w), f);
+      const day = w;
+      // After midnight a day is worked out again: what was kept in the evening is not the whole day.
+      byKey.set(key(day), await once(`${key(day)}:${day.day < today ? "whole" : "so far"}`, () => workOut(day)));
     }
   };
   // One day is about 1 MB of text: a few at a time, never all in one query (that breaks off).
