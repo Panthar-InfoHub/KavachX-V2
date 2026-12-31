@@ -1,6 +1,8 @@
 // The same 30 questions to the business chat with today's AI model and GPT-6 Luna.
 // COSTS MONEY (about ₹45-50, stops at ₹60). Without --paid it runs with made-up answers, for free.
-//   npx tsx --env-file=.env.local scripts/compare-chat-models.mts [--paid] <result.json>
+//   npx tsx --env-file=.env.local scripts/compare-chat-models.mts [--paid] [--missing | --luna] <result.json>
+// --luna: all 30 questions, only GPT-6 Luna (about ₹2, stops at ₹5).
+// --missing: only the 4 questions that the slow database broke on 31 Dec (about ₹6-8, stops at ₹12).
 // Only the model differs: Luna's calls to the VM's /write are caught here and sent to OpenAI; Gemini goes through the VM, as live.
 // Nothing is written to the database. Read the answers yourself: only our own simple checks are run.
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -9,6 +11,8 @@ import { type Ask, QUESTIONS } from "./chat-questions.mjs";
 import type { ChatMoment, Turn } from "../lib/chat/types";
 
 const paid = process.argv.includes("--paid");
+const missing = process.argv.includes("--missing");
+const onlyLuna = process.argv.includes("--luna");
 const saveTo = process.argv.slice(2).find((a) => !a.startsWith("--"));
 if (!saveTo) throw new Error("Give the file for the results");
 
@@ -25,7 +29,7 @@ globalThis.Date = class extends RealDate {
   }
 } as DateConstructor;
 
-const PICK: Record<string, number[]> = {
+const PICK: Record<string, number[]> = missing ? { "Real chats that went wrong": [4], "Showing a moment": [0], "Languages and typing": [0] } : {
   "Real chats that went wrong": [0, 1, 2, 3, 4],
   "Simple figures": [0, 1],
   "Comparing and thinking": [1, 7],
@@ -49,12 +53,12 @@ const TODAY: Model = { id: "gemini-3.5-flash", by: "google", in: 1.5, cached: 0.
 const LUNA: Model = { id: "gpt-6-luna", by: "openai", in: 0.1, cached: 0.01, write: 0.125, out: 0.5 };
 /** The helper calls (notes, search): the same small model for both. */
 const SMALL: Model = { id: "gemini-3.1-flash-lite", by: "google", in: 0.25, cached: 0.025, write: 0, out: 1.5 };
-const MODELS = [TODAY, LUNA];
+const MODELS = onlyLuna ? [LUNA] : [TODAY, LUNA];
 
 const RUPEES = 92.4;
-const LIMIT = 60;
-type Tally = { main: number; small: number; calls: number; inTokens: number; outTokens: number; fallbacks: number; errors: string[] };
-const tally = new Map<string, Tally>(MODELS.map((m) => [m.id, { main: 0, small: 0, calls: 0, inTokens: 0, outTokens: 0, fallbacks: 0, errors: [] }]));
+const LIMIT = onlyLuna ? 5 : missing ? 12 : 60;
+type Tally = { main: number; small: number; calls: number; inTokens: number; outTokens: number; fallbacks: number; ms: number[]; errors: string[] };
+const tally = new Map<string, Tally>(MODELS.map((m) => [m.id, { main: 0, small: 0, calls: 0, inTokens: 0, outTokens: 0, fallbacks: 0, ms: [], errors: [] }]));
 let spent = 0;
 /** Money that calls under way may still cost, so that the limit holds. */
 let reserved = 0;
@@ -79,10 +83,12 @@ async function send(m: Model, c: Call): Promise<unknown> {
   const most = (((c.system.length + c.prompt.length + JSON.stringify(c.schema).length) / 3) * Math.max(m.in, m.write) + 1_500 * m.out) / 1e6 * RUPEES;
   if (spent + reserved + most > LIMIT) throw new Error("STOPPED: the money limit is reached");
   reserved += most;
+  const began = RealDate.now();
   try {
     let [inp, cached, wrote, out, text] = [0, 0, 0, 0, ""];
     if (m.by === "google") {
-      const res = await realFetch(c.url, { ...c.init, signal: AbortSignal.timeout(60_000) });
+      // Without "chat" the VM uses Gemini, also now that the live chat uses Luna.
+      const res = await realFetch(c.url, { ...c.init, body: JSON.stringify({ ...JSON.parse(String(c.init.body)), chat: undefined }), signal: AbortSignal.timeout(60_000) });
       const body = await res.json();
       if (!res.ok) throw new Error(`${m.id} HTTP ${res.status}: ${body.error ?? ""}`.slice(0, 300));
       if (body.model !== m.id) t.errors.push(`the VM used ${body.model}, not ${m.id}`);
@@ -115,6 +121,7 @@ async function send(m: Model, c: Call): Promise<unknown> {
     else {
       t.main += cost;
       t.calls++;
+      t.ms.push(RealDate.now() - began);
       t.inTokens += inp;
       t.outTokens += out;
     }
@@ -191,6 +198,12 @@ const save = () => writeFileSync(saveTo, JSON.stringify({ paid, spent, tally: Ob
 const jobs = Object.entries(PICK).flatMap(([g, list]) => list.map((i) => ({ g, i })));
 const run = (m: Model, j: { g: string; i: number }) => current.run(m, () => chat(m, j.g, j.i));
 
+// The figures of all days first, for free: a slow database must not break paid questions.
+const { figuresFor } = await import("../lib/report/report");
+const loading = RealDate.now();
+await figuresFor("2026-12-22", "2026-12-29");
+console.log(`figures loaded in ${((RealDate.now() - loading) / 1000).toFixed(1)} s`);
+
 // One question each first: when a model does not work at all, stop before spending on the rest.
 const first = jobs.shift()!;
 await Promise.all(MODELS.map((m) => run(m, first)));
@@ -221,6 +234,7 @@ for (const m of MODELS) {
   console.log(
     `${m.id}: ${mine.length} answers, our checks passed ${mine.filter((r) => !r.check).length} · ₹${(t.main + t.small).toFixed(2)} (helpers ₹${t.small.toFixed(2)}), ₹${((t.main + t.small) / mine.length).toFixed(3)} a question · ${t.calls} calls, ${t.inTokens} in, ${t.outTokens} out · middle ${times[times.length >> 1].toFixed(1)} s, slowest ${times.at(-1)!.toFixed(1)} s · fallbacks ${t.fallbacks}, errors ${t.errors.length}`
   );
+  console.log(`   AI alone, seconds per call: ${t.ms.map((x) => (x / 1000).toFixed(1)).join(", ")}`);
   for (const e of new Set(t.errors)) console.log(`   ${e}`);
 }
 console.log(`Spent ₹${spent.toFixed(2)} · site's question count before/after: ${countBefore?.value} / ${countAfter?.value}`);

@@ -173,8 +173,8 @@ export async function gather(w: Wanted, now: Date): Promise<Gathered> {
     1
   )
     .replace(/(\d)\.0\b/g, "$1")
-    // Said plainly, or the answer gives these minutes as time spent sitting on bikes.
-    .replaceAll("someone touching, sitting on or checking a bike", "someone looking closely at, touching or sitting on a bike (all together; how long people SAT is not known)");
+    // Said plainly, or the answer gives these minutes as time spent sitting on bikes, or as the time each visitor spends there.
+    .replaceAll("someone touching, sitting on or checking a bike", "someone looking closely at, touching or sitting on a bike (total of a whole day for everybody together, staff included; NOT the time one visitor spends; how long people SAT is not known)");
   return { text, moments, matches, any: data.areas.length > 0 || latest.length > 0 || found.length > 0 || alertRows.length > 0 };
 }
 

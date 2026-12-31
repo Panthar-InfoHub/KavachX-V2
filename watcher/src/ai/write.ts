@@ -4,6 +4,8 @@
 import { ThinkingLevel } from "@google/genai";
 import { googleAi } from "./client.ts";
 import { settings } from "../settings.ts";
+import { log } from "../log.ts";
+import { askOpenAi, ServiceDown } from "./openai.ts";
 
 /** data = base64 */
 export type InlineFile = { mime: string; data: string };
@@ -19,6 +21,23 @@ export async function writeJson(system: string, prompt: string, schema: unknown,
     if (status && status < 500 && status !== 408 && status !== 429) throw e;
     return once(system, prompt, schema, true, half, files);
   }
+}
+
+/** After a failure the chat goes straight to Gemini for a minute, so nobody waits for a service that is down. */
+const REST_MS = 60_000;
+let restUntil = 0;
+
+/** The chat's two main steps (understand, answer): GPT-6 Luna, with Gemini as the backup. */
+export async function writeChat(system: string, prompt: string, schema: unknown) {
+  if (settings.chatProvider === "openai" && settings.openAiKey && Date.now() >= restUntil) {
+    try {
+      return await askOpenAi(system, prompt, schema);
+    } catch (e) {
+      if (e instanceof ServiceDown) restUntil = Date.now() + REST_MS;
+      log.warn("chat", `${settings.openAiModel} failed, ${settings.writeModel} answers instead: ${(e as Error).message}`);
+    }
+  }
+  return once(system, prompt, schema, false, 20_000, []);
 }
 
 async function once(system: string, prompt: string, schema: unknown, quick: boolean, timeoutMs: number, files: InlineFile[]) {

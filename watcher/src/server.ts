@@ -3,7 +3,8 @@
 // Authorization: Bearer <WORKER_TOKEN>.
 //   POST /embed  { texts: string[] }                      → { embeddings: number[][] }
 //   POST /clip   { path, start (ISO), seconds }           → { key, bytes }   (R2, watcher/search/…)
-//   POST /write  { system, prompt, schema, quick?, files? } → { answer, model, tokens }   (report words; quick = chat;
+//   POST /write  { system, prompt, schema, quick?, chat?, files? } → { answer, model, tokens }   (report words;
+//                quick = small helper steps; chat = the main steps of the business chat;
 //                files = photos or PDFs the owner attached in the chat, base64)
 //   GET  /health                                          → { ok: true }
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -11,16 +12,18 @@ import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { settings } from "./settings.ts";
 import { embedTexts } from "./ai/embed.ts";
-import { writeJson } from "./ai/write.ts";
+import { writeChat, writeJson } from "./ai/write.ts";
 import { cutAndStore, istParts } from "./clips.ts";
 import { log } from "./log.ts";
 
 const embedBody = z.object({ texts: z.array(z.string().min(1).max(2_000)).min(1).max(100) });
 const writeBody = z.object({
-  system: z.string().min(1).max(10_000),
+  // The chat's instructions are about 10,000 letters.
+  system: z.string().min(1).max(20_000),
   prompt: z.string().min(1).max(100_000),
   schema: z.record(z.string(), z.unknown()),
   quick: z.boolean().default(false),
+  chat: z.boolean().default(false),
   files: z
     .array(z.object({ mime: z.enum(["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf"]), data: z.base64() }))
     .max(1)
@@ -70,8 +73,9 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (req.method === "POST" && url.pathname === "/write") {
     const body = writeBody.safeParse(await readJson(req, 7_000_000));
     if (!body.success) return send(res, 400, { error: "invalid body" });
-    const r = await writeJson(body.data.system, body.data.prompt, body.data.schema, body.data.quick, body.data.files);
-    log.info("server", `${body.data.files.length ? "attached file" : body.data.quick ? "chat" : "report words"} · ${r.model} · ${r.ms} ms, ${r.inputTokens}/${r.outputTokens} tokens`);
+    const { system, prompt, schema, quick, chat, files } = body.data;
+    const r = chat && !files.length ? await writeChat(system, prompt, schema) : await writeJson(system, prompt, schema, quick, files);
+    log.info("server", `${files.length ? "attached file" : chat ? "chat" : quick ? "chat helper" : "report words"} · ${r.model} · ${r.ms} ms, ${r.inputTokens}/${r.outputTokens} tokens`);
     return send(res, 200, r);
   }
 
