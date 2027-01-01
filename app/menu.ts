@@ -1,4 +1,4 @@
-import { BellRing, Cctv, Eye, FileChartColumn, MessagesSquare, ScanSearch, SlidersHorizontal, Sun } from "lucide-react";
+import { BellRing, Cctv, Eye, FileChartColumn, IndianRupee, MessagesSquare, ScanSearch, SlidersHorizontal, Sun } from "lucide-react";
 
 type Page = {
   href: string;
@@ -21,6 +21,7 @@ export const menu: Page[] = [
   { href: "/cameras", label: "My Cameras", short: "Cameras", intro: "See what each camera sees, and switch its AI on or off.", icon: Cctv },
   { href: "/rules", label: "Watch Rules", intro: "Say what to watch for, in plain English. You get an alert with a clip when it happens.", icon: Eye },
   { href: "/reports", label: "Business Reports", intro: "Your showroom in plain words, with advice on what to do next. Read it, print it or share it.", icon: FileChartColumn, group: true },
+  { href: "/costs", label: "Running Cost", intro: "What the AI costs on each camera, one day at a time.", icon: IndianRupee },
   { href: "/settings", label: "Control Room", intro: "Choose which Kavach AI engine watches your cameras.", icon: SlidersHorizontal },
 ];
 
@@ -31,4 +32,4 @@ export const tabTitle = (href: string) => `${page(href).label} | Kavach X`;
 /** Phones and tablets: the bottom bar, with Ask Kairos in the middle: phones also open there, next.config.ts (More is the fifth place). */
 export const bottomBar = ["/search", "/cameras", "/ask", "/overview"].map(page);
 /** Under More. Smart Alerts is not here: it is the bell at the top. */
-export const underMore = ["/rules", "/reports", "/settings"].map(page);
+export const underMore = ["/rules", "/reports", "/costs", "/settings"].map(page);
