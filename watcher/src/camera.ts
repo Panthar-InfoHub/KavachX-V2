@@ -132,7 +132,7 @@ export class CameraWorker {
 
       log.info(
         this.cfg.name,
-        `${why} → ${r.scene.people_count} people${hits.length ? `, RULE HIT ${hits.length}` : ""} · ` +
+        `${why} → ${r.scene.people_count} people${r.model.startsWith("gpt") ? ` (${r.model}, $${r.costUsd.toFixed(6)})` : ""}${hits.length ? `, RULE HIT ${hits.length}` : ""} · ` +
           `${r.ms} ms, ${r.inputTokens}/${r.outputTokens} tokens · "${r.scene.description.slice(0, 160)}"`
       );
     } catch (e) {

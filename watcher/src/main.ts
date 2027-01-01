@@ -6,6 +6,7 @@
 // Start by hand (VM, watcher folder):  set -a; . /etc/kavach/watcher.env; set +a; node src/main.ts
 import { appApi, type DescriptionOut } from "./app-api.ts";
 import { GeminiProvider } from "./ai/gemini.ts";
+import { aiFor } from "./ai/openai-camera.ts";
 import { CameraWorker } from "./camera.ts";
 import { settings } from "./settings.ts";
 import { timingsText, withChoice } from "./smart.ts";
@@ -45,7 +46,7 @@ async function refreshConfig() {
       const w = workers.get(id);
       if (w) w.update(c);
       else {
-        const nw = new CameraWorker(c, ai, enqueue);
+        const nw = new CameraWorker(c, aiFor(c.mediamtxPath, ai), enqueue);
         workers.set(id, nw);
         nw.start();
       }
@@ -114,6 +115,10 @@ log.info(
   `starting · app ${settings.appUrl} · model ${ai.model} (${settings.aiMediaResolution} detail, ${settings.aiThinking} thinking) · ` +
     `1 picture / ${settings.frameIntervalS} s · smart guard ${timingsText(settings.smart)}${settings.dryRun ? " · DRY RUN" : ""}`
 );
+if (settings.openAiCameras.length) {
+  const at = (t: number) => (Number.isFinite(t) && t > 0 ? new Date(t).toISOString() : "always");
+  log.info("watcher", `${settings.openAiModel} reads ${settings.openAiCameras.join(", ")} · from ${at(settings.openAiCamerasFrom)} until ${at(settings.openAiCamerasUntil)}${settings.openAiCameraKey ? "" : " · NO KEY: not used"}`);
+}
 const server = startServer();
 const timers = [
   every(settings.configEveryS, refreshConfig),

@@ -15,6 +15,15 @@ function num(name: string, fallback: number): number {
   return n;
 }
 
+/** A moment, e.g. 2027-01-02T00:00:00+05:30. */
+function time(name: string, fallback: number): number {
+  const v = process.env[name];
+  if (!v) return fallback;
+  const t = Date.parse(v);
+  if (Number.isNaN(t)) throw new Error(`${name} must be a date and time, got "${v}"`);
+  return t;
+}
+
 function str(name: string, fallback: string): string {
   return process.env[name] || fallback;
 }
@@ -86,6 +95,15 @@ export const settings = {
   /** One try. The app waits 25 s for both tries, and 110 s when a photo or PDF is read. */
   openAiTimeoutMs: num("OPENAI_TIMEOUT_MS", 9_000),
   openAiFileTimeoutMs: num("OPENAI_FILE_TIMEOUT_MS", 50_000),
+
+  // Cameras that OpenAI reads instead of Gemini, for a set time (ai/openai-camera.ts). Its own key, so that the
+  // cameras cannot use up the chat's money and their cost can be seen apart.
+  openAiCameraKey: str("OPENAI_CAMERA_KEY", ""),
+  /** Camera paths with a comma between them; empty = none. */
+  openAiCameras: str("OPENAI_CAMERAS", "").split(",").map((p) => p.trim()).filter(Boolean),
+  openAiCamerasFrom: time("OPENAI_CAMERAS_FROM", 0),
+  openAiCamerasUntil: time("OPENAI_CAMERAS_UNTIL", Infinity),
+  openAiCameraTimeoutMs: num("OPENAI_CAMERA_TIMEOUT_MS", 12_000),
 
   // Search (Phase 7)
   embedModel: str("EMBED_MODEL", "gemini-embedding-2"),
